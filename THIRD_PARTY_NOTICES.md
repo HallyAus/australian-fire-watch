@@ -16,8 +16,8 @@ Each Home Assistant instance retrieves public publisher products directly:
 - ACT Emergency Services Agency CAP data, published under CC BY 4.0.
 - NSW Rural Fire Service CAP, GeoJSON, IncidentAlerts, and fire-danger products.
 - NT Police, Fire and Emergency Services public incident-map data.
-- Queensland Fire Department public ESCAD incident data.
-- South Australian Country Fire Service Alert SA fire CAP data.
+- Queensland Fire Department public ESCAD incident data and warning points.
+- South Australian Country Fire Service [CAP-AU and district forecasts](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/rss-feeds.jsp).
 - Tasmania Fire Service bushfire and alert KML.
 - Emergency Management Victoria public events GeoJSON.
 - Department of Fire and Emergency Services WA designated incident and warning RSS.

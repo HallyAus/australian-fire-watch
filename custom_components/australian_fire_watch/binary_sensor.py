@@ -114,7 +114,8 @@ class FireWatchTotalFireBanBinarySensor(FireWatchBinarySensorBase):
         danger = self.coordinator.data.get("danger", {})
         return {
             "district": danger.get("district"),
-            "issued_at": danger.get("rfs_issued_at"),
+            "issued_at": danger.get("today", {}).get("issued_at")
+            or danger.get("rfs_issued_at"),
         }
 
 

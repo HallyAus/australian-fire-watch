@@ -62,6 +62,8 @@ from .const import (
     DEFAULT_ZONE,
     DOMAIN,
     FIRE_DANGER_DISTRICTS,
+    CONF_SA_DISTRICT,
+    SA_DISTRICTS,
     FRONTEND_URL_PATH,
     PANEL_ELEMENT,
     PANEL_ICON,
@@ -135,6 +137,7 @@ YAML_ENTRY_SCHEMA = vol.Schema(
         vol.Optional(CONF_DISTRICT, default=DEFAULT_DISTRICT): vol.Any(
             "", vol.In(FIRE_DANGER_DISTRICTS)
         ),
+        vol.Optional(CONF_SA_DISTRICT): vol.In(SA_DISTRICTS),
         vol.Optional(CONF_WEATHER_ENTITY): cv.entity_id,
         vol.Optional(CONF_READINESS_ENTITIES, default=[]): _readiness_list,
         vol.Optional(CONF_NOTIFY_ENTITIES, default=[]): _notify_entity_list,
@@ -363,7 +366,9 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         data[DATA_PANEL] = True
 
 
-async def _async_register_lovelace_resource(hass: HomeAssistant, module_url: str) -> None:
+async def _async_register_lovelace_resource(
+    hass: HomeAssistant, module_url: str
+) -> None:
     """Persist the card's module, updating its cache key across HACS releases.
 
     Extra modules in the HTML bootstrap are not sufficient for an already-open
@@ -377,7 +382,8 @@ async def _async_register_lovelace_resource(hass: HomeAssistant, module_url: str
     await resources.async_get_info()  # Load persisted items before inspecting.
     path = f"{FRONTEND_URL_PATH}/{PANEL_JS_FILE}"
     owned = [
-        item for item in resources.async_items()
+        item
+        for item in resources.async_items()
         if str(item.get("url", "")).split("?", 1)[0] == path
     ]
     if not owned:

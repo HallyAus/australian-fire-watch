@@ -15,6 +15,7 @@ CONFIG_ENTRY_VERSION = 2
 # Construct this once during integration import. Creating a ZoneInfo instance for
 # the first time can read tzdata from disk and must not happen on HA's event loop.
 SYDNEY_TZ = ZoneInfo("Australia/Sydney")
+ADELAIDE_TZ = ZoneInfo("Australia/Adelaide")
 
 PLATFORMS = ["sensor", "binary_sensor", "geo_location"]
 
@@ -24,6 +25,25 @@ CONF_JURISDICTION = "jurisdiction"
 CONF_JURISDICTIONS = "jurisdictions"
 CONF_ZONE = "zone"
 CONF_DISTRICT = "fire_danger_district"
+CONF_SA_DISTRICT = "sa_fire_danger_district"
+SA_DANGER_URL = "https://data.eso.sa.gov.au/prod/cfs/criimson/fireDangerRating.xml"
+SA_DISTRICTS = (
+    "Adelaide Metropolitan",
+    "Eastern Eyre Peninsula",
+    "Flinders",
+    "Kangaroo Island",
+    "Lower Eyre Peninsula",
+    "Lower South East",
+    "Mid North",
+    "Mount Lofty Ranges",
+    "Murraylands",
+    "North East Pastoral",
+    "North West Pastoral",
+    "Riverland",
+    "Upper South East",
+    "West Coast",
+    "Yorke Peninsula",
+)
 CONF_WEATHER_ENTITY = "weather_entity"
 CONF_READINESS_ENTITIES = "readiness_entities"
 CONF_NOTIFY_ENTITIES = "notify_entities"

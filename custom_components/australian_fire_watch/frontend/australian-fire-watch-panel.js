@@ -21,7 +21,7 @@ const BOM_ATTRIBUTION_URL =
 // The data URI keeps attribution available through local HA and Nabu Casa alike.
 const BOM_ATTRIBUTION_IMAGE =
   "data:image/png;base64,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";
-const DEFAULT_GEO_SOURCE = "nsw_rural_fire_service_feed";
+const DEFAULT_GEO_SOURCE = DOMAIN;
 const MAP_DEFAULT_ZOOM = 11;
 const FIRE_WATCH_CARD_TAG = "australian-fire-watch-card";
 const FIRE_WATCH_CARD_TYPE = `custom:${FIRE_WATCH_CARD_TAG}`;
@@ -337,6 +337,8 @@ const normalizeIncident = (raw, index = 0, cameraCatalogue = {}) => {
     ),
     control: firstPresent(incident.control_status, incident.status, "unknown"),
     distanceKm: firstPresent(incident.distance_km, incident.distance),
+    withinWarningArea: incident.within_warning_area,
+    areaDistanceKm: asNumber(incident.distance_to_warning_area_km),
     direction: firstPresent(incident.direction, incident.bearing),
     council: firstPresent(incident.council, incident.council_area),
     updatedAt: firstPresent(
@@ -463,7 +465,7 @@ const normalizeDangerDay = (raw = {}, fallback = {}) => {
 
 const discoverSummaryEntity = (hass, configuredEntity) => {
   if (!hass?.states) return null;
-  if (configuredEntity && hass.states[configuredEntity]) return hass.states[configuredEntity];
+  if (configuredEntity) return hass.states[configuredEntity] || null;
 
   const candidates = Object.entries(hass.states)
     .filter(([entityId, state]) => {
@@ -544,6 +546,24 @@ const normalizeReadiness = (hass, attributes, config) => {
     });
   }
   return structured;
+};
+
+// The summary intentionally caps its lists to protect Recorder. Use the
+// selected entry's geolocation entities for remaining map markers.
+const extraMapMarkers = (states, entryId) => {
+  if (!entryId) return [];
+  const markers = [];
+  for (const [entityId, state] of Object.entries(states || {})) {
+    if (!entityId.startsWith("geo_location.") || isUnavailable(state.state)) continue;
+    const attrs = state.attributes || {};
+    if (attrs.source !== DOMAIN || attrs.entry_id !== entryId) continue;
+    markers.push({
+      entityId,
+      warning: attrs.category,
+      isPlanned: attrs.planned_activity === true,
+    });
+  }
+  return markers;
 };
 
 const normalizeModel = (hass, config = {}) => {
@@ -648,19 +668,19 @@ const normalizeModel = (hass, config = {}) => {
     feedAttributes.last_successful_update,
     attributes.last_successful_update,
     attributes.feed_last_successful_update,
-    summary.last_updated,
   );
   const calculatedAge = parseDate(lastSuccessfulUpdate)
     ? Math.max(0, Math.round((Date.now() - parseDate(lastSuccessfulUpdate).getTime()) / 1000))
     : null;
-  const ageSeconds =
+  const reportedAge =
     asNumber(
       firstPresent(
         feedAttributes.age_seconds,
         attributes.data_age_seconds,
         attributes.feed_age_seconds,
       ),
-    ) ?? calculatedAge;
+    );
+  const ageSeconds = calculatedAge === null ? null : Math.max(calculatedAge, reportedAge ?? 0);
   const staleAfterSeconds =
     asNumber(
       firstPresent(
@@ -685,7 +705,15 @@ const normalizeModel = (hass, config = {}) => {
       statedFeedStatus,
     ) ||
     ["stale", "unavailable", "unknown"].includes(stateStatus) ||
-    (ageSeconds !== null && ageSeconds > staleAfterSeconds);
+    feedAttributes.assessment_complete === false ||
+    (statedFeedStatus === "degraded" && feedAttributes.assessment_complete !== true) ||
+    ageSeconds === null || ageSeconds > staleAfterSeconds;
+  const partial = statedFeedStatus === "degraded";
+  const sourceIssues = Object.entries(feedAttributes.sources || {})
+    .filter(([, value]) => value && (value.error || value.assessment_current === false ||
+      !["ok", "not_modified"].includes(value.status)))
+    .map(([name, value]) => name + " (" +
+      (value.assessment_current === false && !value.error ? "not current" : value.error ? "unavailable" : value.status) + ")");
 
   let officialWarning = firstPresent(
     attributes.official_warning_level,
@@ -719,6 +747,8 @@ const normalizeModel = (hass, config = {}) => {
       "Australian Fire Watch",
     ),
     state: stateStatus,
+    dangerDistrict: danger.district,
+    saForecast: Boolean(danger.today?.rating_source === "SA CFS" || danger.tomorrow?.rating_source === "SA CFS"),
     integrationName: firstPresent(
       attributes.integration_name,
       "Australian Fire Watch",
@@ -745,6 +775,8 @@ const normalizeModel = (hass, config = {}) => {
     plannedBurns,
     plannedBurnCount,
     priorityIncident,
+    extraMarkers: incidentCount > incidents.length || plannedBurnCount > plannedBurns.length
+      ? extraMapMarkers(hass.states, attributes.entry_id) : [],
     readiness: normalizeReadiness(hass, attributes, config),
     fireWeatherWarnings: asArray(attributes.fire_weather_warnings).map(
       (warning, index) => ({
@@ -784,6 +816,8 @@ const normalizeModel = (hass, config = {}) => {
     ),
     feed: {
       status: stale ? "stale" : statedFeedStatus,
+      partial,
+      sourceIssues,
       stale,
       lastSuccessfulUpdate,
       ageSeconds,
@@ -1677,6 +1711,12 @@ const renderBadges = (incident) => {
     `<span class="badge ${warningClass}">${escapeHtml(warningLabel(incident.warning))}</span>`,
     `<span class="badge control">${escapeHtml(controlLabel(incident.control))}</span>`,
   ];
+  if (incident.withinWarningArea === true) {
+    badges.push('<span class="badge meta">Monitored point inside warning area</span>');
+  } else if (incident.withinWarningArea === false && incident.areaDistanceKm !== null) {
+    badges.push('<span class="badge meta">Warning boundary ' +
+      escapeHtml(formatDistance(incident.areaDistanceKm)) + '</span>');
+  }
   if (incident.acknowledged) {
     badges.push(`<span class="badge acknowledged">${icon("check")} Acknowledged</span>`);
   }
@@ -1822,6 +1862,15 @@ const deriveHero = (model) => {
     : severityClass(model.officialWarning, model.today.rating);
 
   let summary = model.summaryText;
+  if (model.feed.stale) {
+    summary = "Updates are incomplete or delayed. Displayed incidents may be out of date. Check official sources.";
+    if (!hasOfficialWarning && rating !== "catastrophic") title = "Live updates unavailable";
+    else if (hasOfficialWarning && (["stale", "unavailable", "no_current_warning"].includes(model.state) || model.feed.ageSeconds === null || model.feed.ageSeconds > model.feed.staleAfterSeconds))
+      title = "Last reported " + title;
+  }
+  if (!model.feed.stale && model.state === "no_current_warning" && hasOfficialWarning) {
+    title += " outside alert radius";
+  }
   if (!summary && model.priorityIncident) {
     summary = `${model.priorityIncident.type} at ${model.priorityIncident.title}, ${formatDistance(
       model.priorityIncident.distanceKm,
@@ -1841,7 +1890,9 @@ const deriveHero = (model) => {
   return {
     title,
     severity,
-    action: model.recommendedAction || actionFor(model.officialWarning, model.today.rating),
+    action: model.feed.stale && (!hasOfficialWarning || model.state === "no_current_warning")
+      ? "Check your official emergency service for current warnings."
+      : model.recommendedAction || actionFor(model.officialWarning, model.today.rating),
     summary,
     hasOfficialWarning,
   };
@@ -2032,7 +2083,7 @@ const renderCommandBrief = (model, busy) => {
         <span class="brief-freshness" title="${escapeHtml(
           formatAbsolute(model.feed.lastSuccessfulUpdate),
         )}">${icon(model.feed.stale ? "warning" : "radio")} ${escapeHtml(updateText)}${
-          model.feed.stale ? " · feed delayed" : " · feed current"
+          model.feed.stale ? " · feed delayed" : model.feed.partial ? " · some sources unavailable" : " · feed current"
         }</span>
       </div>
 
@@ -2103,7 +2154,7 @@ const renderCompact = (model, title, showMap = false) => {
     : "time unavailable";
   const freshness = model.feed.stale
     ? `${icon("warning")} Feed delayed · ${escapeHtml(updateText)}`
-    : `${icon("radio")} Feed current · ${escapeHtml(updateText)}`;
+    : `${icon("radio")} ${model.feed.partial ? "Some sources unavailable" : "Feed current"} · ${escapeHtml(updateText)}`;
 
   let priority;
   if (model.priorityIncident) {
@@ -2187,7 +2238,7 @@ const renderCompact = (model, title, showMap = false) => {
         </section>
 
         ${priority}
-        ${showMap ? renderCompactMap() : ""}
+        ${showMap ? renderCompactMap(model) : ""}
         ${renderCameraNetwork(model)}
         ${
           feedMessage
@@ -2210,7 +2261,7 @@ const renderCompact = (model, title, showMap = false) => {
           model.feed.attribution,
         )}</a></p>
         ${
-          isPresent(model.today.fbi) || isPresent(model.tomorrow.fbi) || model.fireWeatherWarnings.length > 0
+          model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) || isPresent(model.tomorrow.fbi) || model.fireWeatherWarnings.length > 0
             ? renderCompactBomAttribution() : ""
         }
         </footer>
@@ -2252,13 +2303,14 @@ const renderDangerDetails = (model) => {
         <span class="drawer-chevron">${icon("chevron")}</span>
       </summary>
       <div class="drawer-content">
+        ${model.dangerDistrict ? '<p>' + escapeHtml(model.dangerDistrict) + (model.saForecast ? ' · SA CFS' : '') + '</p>' : ''}
         <div class="forecast-grid">
           ${renderForecastDay("Today", model.today)}
           ${renderForecastDay("Tomorrow", model.tomorrow)}
         </div>
         ${renderFireWeatherWarnings(model.fireWeatherWarnings)}
         ${
-          isPresent(model.today.fbi) ||
+          model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) ||
           isPresent(model.tomorrow.fbi) ||
           model.fireWeatherWarnings.length > 0
             ? renderBomAttribution()
@@ -2379,7 +2431,7 @@ const renderMapFallback = (
     <p>${escapeHtml(message)}</p>
     <a class="button-link" href="${escapeHtml(
       safeUrl(officialUrl, DEFAULT_RFS_URL),
-    )}" target="_blank" rel="noopener noreferrer">Open official Fires Near Me ${icon("external")}</a>
+    )}" target="_blank" rel="noopener noreferrer">Open official incident source ${icon("external")}</a>
   </div></div>
 `;
 
@@ -2395,11 +2447,11 @@ const renderMapKey = () => `
     <span><i class="map-key-dot watch"></i>Watch and Act</span>
     <span><i class="map-key-dot advice"></i>Advice</span>
     <span><i class="map-key-dot planned"></i>Planned</span>
-    <span><i class="map-key-dot unclassified"></i>No official warning</span>
+    <span><i class="map-key-dot unclassified"></i>Unclassified</span>
   </div>
 `;
 
-const renderCompactMap = () => `
+const renderCompactMap = (model) => `
   <section class="compact-map" aria-labelledby="compact-map-heading">
     <div class="compact-map-heading">
       <strong id="compact-map-heading">Incidents near home</strong>
@@ -2407,25 +2459,27 @@ const renderCompactMap = () => `
     </div>
     ${renderMapKey()}
     <div id="incident-map" class="map-host compact-map-host" aria-label="Fire incidents near the monitored location">
-      ${renderMapFallback()}
+      ${renderMapFallback(undefined, model.feed.officialUrl)}
     </div>
   </section>
 `;
 
-const renderMap = () => `
+const renderMap = (model) => `
   <section class="surface" aria-labelledby="map-heading">
     <div class="section-heading"><h2 id="map-heading">Incident map</h2>${icon("map")}</div>
-    <p class="subtle small">Centred on your monitored location. Markers show reported locations, not fire spread, travel safety, or evacuation routes.</p>
+    <p class="subtle small">Markers show reported locations. Check official maps for warning boundaries.</p>
+    ${model.feed.stale ? '<p class="notice error">Map updates are incomplete or delayed. Check official sources.</p>' : ""}
     ${renderMapKey()}
     <div id="incident-map" class="map-host" aria-label="Official fire incident map">
-      ${renderMapFallback()}
+      ${renderMapFallback(undefined, model.feed.officialUrl)}
     </div>
   </section>
 `;
 
 const renderHealth = (model, busy) => {
-  const status = model.feed.stale ? "Updates delayed or unavailable" : "Receiving updates";
-  const statusClass = model.feed.stale ? "status-stale" : "status-fresh";
+  const status = model.feed.stale ? "Updates delayed or unavailable"
+    : model.feed.partial ? "Some sources unavailable" : "Receiving updates";
+  const statusClass = model.feed.stale || model.feed.partial ? "status-stale" : "status-fresh";
   const lastUpdate = model.feed.lastSuccessfulUpdate
     ? `${formatAbsolute(model.feed.lastSuccessfulUpdate)} (${formatRelative(
         model.feed.lastSuccessfulUpdate,
@@ -2465,6 +2519,7 @@ const renderHealth = (model, busy) => {
         )}</strong></div>
         </div>
         ${model.feed.message ? `<p class="notice ${model.feed.stale ? "error" : ""}">${escapeHtml(model.feed.message)}</p>` : ""}
+        ${model.feed.sourceIssues.length ? '<p class="notice error">Check feeds &middot; ' + escapeHtml(model.feed.sourceIssues.join(", ")) + '</p>' : ""}
         <div class="official-links">
           ${(
             model.feed.officialSources.length
@@ -2479,6 +2534,7 @@ const renderHealth = (model, busy) => {
               )} ${icon("external")}</a>`,
             )
             .join("")}
+          ${model.jurisdictions.includes("SA") ? '<a class="button-link" href="https://www.cfs.sa.gov.au/warnings-restrictions/restrictions/total-fire-bans-ratings/" target="_blank" rel="noopener noreferrer">SA fire bans and ratings</a>' : ""}
           ${model.jurisdictions.includes("NSW") ? `<a class="button-link" href="${DEFAULT_RATINGS_URL}" target="_blank" rel="noopener noreferrer">Fire danger ratings ${icon("external")}</a><a class="button-link" href="${DEFAULT_BOM_URL}" target="_blank" rel="noopener noreferrer">BOM NSW warnings ${icon("external")}</a>` : ""}
         </div>
         <p class="source-attribution">${(
@@ -2612,6 +2668,8 @@ class AustralianFireWatchBase extends HTMLElement {
         entity: model.entityId,
         state: model.summary?.state,
         updated: model.summary?.last_updated,
+        stale: model.feed?.stale,
+        extraMarkers: model.extraMarkers,
         attributes: model.summary?.attributes,
         readinessStates,
         config: this._config,
@@ -2745,7 +2803,7 @@ class AustralianFireWatchBase extends HTMLElement {
         ${notice}
         ${display.showSummary ? renderCommandBrief(model, this._busy) : ""}
         ${display.showMap || display.showIncidents ? `<div class="operations-grid">
-          ${display.showMap ? renderMap() : ""}
+          ${display.showMap ? renderMap(model) : ""}
           ${display.showIncidents ? renderIncidentList(model, this._showAllIncidents) : ""}
         </div>` : ""}
         ${display.showDanger || display.showReadiness || display.showPlanned || display.showCameras || display.showHealth ? `<section class="surface detail-hub" aria-label="More fire information and settings">
@@ -2792,6 +2850,7 @@ class AustralianFireWatchBase extends HTMLElement {
         model.priorityIncident,
         ...model.incidents,
         ...model.plannedBurns,
+        ...model.extraMarkers,
       ]) {
         if (!incident?.entityId || seenIncidentIds.has(incident.entityId)) continue;
         seenIncidentIds.add(incident.entityId);

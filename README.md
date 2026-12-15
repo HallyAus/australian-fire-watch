@@ -11,141 +11,135 @@
 
 <p align="center">
   <a href="https://github.com/HallyAus/australian-fire-watch/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/HallyAus/australian-fire-watch?display_name=tag&amp;sort=semver"></a>
-  <a href="https://github.com/HallyAus/australian-fire-watch/releases"><img alt="HACS downloads" src="https://img.shields.io/github/downloads/HallyAus/australian-fire-watch/total?label=HACS%20downloads"></a>
+  <a href="https://github.com/HallyAus/australian-fire-watch/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/HallyAus/australian-fire-watch/total?label=Release%20downloads"></a>
   <a href="https://github.com/HallyAus/australian-fire-watch/actions/workflows/validate.yml"><img alt="Validation" src="https://img.shields.io/github/actions/workflow/status/HallyAus/australian-fire-watch/validate.yml?branch=main&amp;label=validation"></a>
   <img alt="Minimum Home Assistant version 2025.12" src="https://img.shields.io/badge/Home%20Assistant-2025.12%2B-18BCF2?logo=homeassistant&amp;logoColor=white">
   <img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-Custom-41BDF5?logo=homeassistantcommunitystore&amp;logoColor=white">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/HallyAus/australian-fire-watch"></a>
-  <a href="https://github.com/HallyAus/australian-fire-watch/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/HallyAus/australian-fire-watch"></a>
-  <a href="https://github.com/HallyAus/australian-fire-watch/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/HallyAus/australian-fire-watch"></a>
-  <a href="https://github.com/HallyAus/australian-fire-watch/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/HallyAus/australian-fire-watch"></a>
 </p>
 
 <p align="center">
   <a href="https://buymeacoffee.com/hallyaus"><img alt="Support Australian Fire Watch on Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Support-FFDD00?logo=buymeacoffee&amp;logoColor=000000"></a>
 </p>
 
-Australian Fire Watch normalises official incident feeds, ranks nearby warnings,
-creates native geo-location entities, and can send lifecycle-aware notifications.
 
-The Home Assistant integration domain is `australian_fire_watch`.
+[Install](#install-with-hacs) · [South Australia](#south-australia) · [Feed health](#check-feed-health) · [Cards](#dashboard-and-card) · [Notifications](#notifications) · [Screenshots](#screenshots)
 
-Version 1.4.1 keeps Home Assistant's event loop free of timezone and frontend
-filesystem loading while retaining the dashboard presets and modern notification
-entity support introduced in 1.4.0. Existing cards and legacy `notify.*` actions
-remain fully supported.
+Monitor a Home Assistant zone for bushfires, grass fires and planned burns.
+See what the publisher reported, how far away it is and when the data last
+updated. The sidebar dashboard and reusable card come with the integration.
 
-> **Safety**
->
-> This is supplementary, unofficial software. It is not endorsed by any
-> emergency service, the Bureau of Meteorology, or Home Assistant. Never treat
-> missing, stale, or unavailable data as safe. Keep your jurisdiction's official
-> emergency app and alerts enabled, listen to local radio, and follow emergency
-> instructions. In a life-threatening emergency call Triple Zero (000).
+> [!WARNING]
+> **Safety**. This unofficial integration polls public feeds every five minutes.
+> Alerts can arrive late or be missing. Keep your official emergency app and
+> alerts enabled and follow emergency service instructions. A blank map or zero
+> incidents cannot establish safety. In a life-threatening emergency call **000**.
 
-## Project at a glance
+> [!IMPORTANT]
+> **South Australia**. The published [v1.4.0](https://github.com/HallyAus/australian-fire-watch/releases/tag/v1.4.0)
+> uses a retired incident feed. It can report a successful refresh with no fires.
+> Use [CFS incidents and warnings](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/)
+> directly. The replacement feed and SA district support described here are in
+> this source revision. Check the [release notes](https://github.com/HallyAus/australian-fire-watch/releases)
+> for your installed version before relying on those features.
 
-| Metric | Value |
-| --- | --- |
-| Minimum Home Assistant version | 2025.12.0 (enforced by HACS) |
-| Runtime validation | Home Assistant 2026.9.0 |
-| Australian coverage | ACT, NSW, NT, QLD, SA, TAS, VIC, and WA |
-| Feed refresh interval | Five minutes |
-| Installation | HACS custom repository or manual copy |
-| Dashboard | Bundled sidebar dashboard, strategy, and reusable card |
-| Authentication | No API key required for the documented public feeds |
-
-The **HACS downloads** badge is the cumulative GitHub download count for the
-published `australian_fire_watch.zip` release assets. It is a useful public
-distribution metric, but it is not a count of unique households or active Home
-Assistant installations.
-
-## What is included
-
-- One config flow for ACT, NSW, NT, Queensland, South Australia, Tasmania,
-  Victoria, and Western Australia.
-- Official-warning, control-status, incident-type, planned-burn, distance, and
-  feed-health fields kept separate.
-- Radius-aware, deduplicated lifecycle events and optional direct notifications.
-- Dynamic geo_location entities for every mapped incident.
-- A bundled sidebar command centre and a reusable Lovelace card.
-- A bundled Home Assistant dashboard strategy.
-- Home Assistant's native map card, using the monitored zone as the focus and
-  incident entities as non-focusing overlays. Event-specific icons distinguish
-  bush or vegetation fire, grass fire, planned burn, other fire, and unknown
-  records. Official warning severity takes colour priority; a known planned
-  burn receives a separately labelled green treatment when no warning applies.
-- NSW fire-danger, Total Fire Ban, FBI, and BOM warning enrichment.
-
-## Screenshots
-
-### Desktop command centre
-
-![Australian Fire Watch desktop dashboard showing the warning summary, monitored radius, metrics, map, nearby incidents, feed health, readiness and notification controls](docs/images/dashboard-desktop.png)
-
-### Mobile command centre
-
-<p align="center">
-  <img src="docs/images/dashboard-mobile.png" width="410" alt="Australian Fire Watch mobile dashboard showing the same included command centre in a narrow Home Assistant layout">
-</p>
-
-### Phone notification
-
-<p align="center">
-  <img src="docs/images/notification-mobile.png" width="360" alt="Demonstration Australian Fire Watch phone notification with acknowledge, snooze and official-map actions">
-</p>
-
-Screenshots use synthetic demonstration data rendered inside Home Assistant;
-the Canberra map uses Home Assistant's native map presentation and public map
-tiles. No private Home Assistant state or real incident is shown. The dashboard,
-card, and actionable notification path shown above ship with the integration;
-no separate frontend download is required. Map data ©
-[OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+![Australian Fire Watch dashboard with demonstration incidents, map and feed health](docs/images/dashboard-desktop.png)
 
 ## Install with HACS
 
-Until the repository is listed in HACS defaults:
+Requires **Home Assistant 2025.12.0 or later**. No feed API key is needed.
 
-1. Open **HACS → Integrations → Custom repositories**.
-2. Add https://github.com/HallyAus/australian-fire-watch as an **Integration**.
-3. Search for **Australian Fire Watch**, download it, and restart Home Assistant.
-4. Open **Settings → Devices & services → Add integration**.
-5. Select **Australian Fire Watch**, choose every state or territory that could
-   affect the monitored zone, and complete the setup.
-6. Open **Australian Fire Watch** from the sidebar after the first refresh.
+1. In HACS, open the menu and select **Custom repositories**.
+2. Add `https://github.com/HallyAus/australian-fire-watch` as an **Integration**.
+3. Download **Australian Fire Watch**, check your Home Assistant configuration and restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration → Australian Fire Watch**.
+5. Pick your zone and every state or territory within its monitoring radius. Select the relevant fire district if available.
+6. Open **Australian Fire Watch** in the sidebar. Expand **Sources, alerts & data health** and compare the reported time and source with the official incident page.
 
-The dashboard ships inside the integration. No manual resource, card download,
-or dashboard YAML is required.
+For a manual install, copy the integration folder to
+`config/custom_components/australian_fire_watch/` with `manifest.json` directly
+inside it. Check the configuration, restart and follow steps 4 to 6. The
+integration registers the frontend automatically.
 
-### Manual installation
+### Choose your radii
 
-Copy `custom_components/australian_fire_watch` to the same path under the Home
-Assistant config directory, restart Home Assistant, then add the integration in
-the UI.
+| Setting | Default | What it controls |
+| --- | ---: | --- |
+| Dashboard monitoring | 150 km | Incidents considered for the zone |
+| Emergency Warning | 100 km | Emergency Warning alerts |
+| Watch and Act | 50 km | Watch and Act alerts |
+| Advice | 20 km | Advice alerts |
+| Unclassified active fire | 10 km | Nearby fires identified as active without a recognised level |
+| Stale threshold | 45 min | Maximum age before incident data is treated as stale |
+
+Keep the monitoring radius at least as large as the largest alert radius.
+The monitored point is the centre of your zone. If a publisher supplies a
+warning polygon, the alert calculation uses distance to the area, including
+zero inside it. A map marker can be much farther away. The native map shows
+points. Open the official map to see the full warning boundary.
+
+## South Australia
+
+The [SA Country Fire Service feed directory](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/rss-feeds.jsp)
+lists two separate products.
+
+| Product | How to enable it | What appears |
+| --- | --- | --- |
+| [CFS CAP-AU](https://data.eso.sa.gov.au/feeds/prod/cap-au.xml) | Select **SA** | Filtered incidents, planned burns and published warning levels |
+| [CFS district forecasts](https://data.eso.sa.gov.au/prod/cfs/criimson/fireDangerRating.xml) | Also select **SA fire ban district** | Today and tomorrow's rating, Total Fire Ban and Fire Behaviour Index (FBI) when supplied |
+
+Existing SA entries use the new incident endpoint automatically on upgrading
+to a build containing this fix. Open the entry's options and select your
+[actual CFS district](https://www.cfs.sa.gov.au/warnings-restrictions/restrictions/total-fire-bans-ratings/)
+to see forecasts. Changing the incident radius has no effect on district data.
+Forecast days follow Adelaide local time. Missing declarations remain unknown.
+
+Each entry displays one district forecast. With both NSW and SA selected,
+NSW takes priority. Use a separate SA entry for SA forecasts and check
+notification assignments to avoid duplicates. SA district data populates
+the dashboard and sensors. Automatic danger and ban notifications are NSW-only.
+
+## Check feed health
+
+Open **Developer tools → States** and select the integration's **Feed health**
+sensor. Expand `sources` and look for the relevant key, such as `sa_cap` or
+`sa_danger`. Compare `last_successful_fetch` with `generated_at` where supplied.
+A coordinator log line reporting success only means the update cycle finished.
+
+| What you see | How to interpret it |
+| --- | --- |
+| Fresh, empty map | Check the selected states, zone and radius. Planned burns have their own list. Compare with the official page. |
+| Degraded | At least one source has a problem. Check `assessment_complete` to see whether every required incident feed is current. |
+| Stale or unavailable | Treat visible records as historical. Use official sources. Check the failing source's timestamp and error. |
+| `not_modified` | The publisher revalidated cached data. A frozen SA issue time still prevents a current assessment. |
+| No SA bans or FBI | Check the installed version and district. Check `sa_danger` separately from `sa_cap`. |
+| No phone alert | Check recipient type, radius, initial baseline, quiet hours and the **Notification delivery problem** sensor. |
+| Wrong or missing card | Select the correct **Status** sensor explicitly. Reload the browser after upgrading the integration. |
+
+When reporting a problem, include the Home Assistant and integration versions,
+jurisdiction, feed key, status, timestamps and redacted error text. Remove zone
+coordinates, addresses, entry identifiers and notification targets. Avoid posting
+the entire Status sensor or a private dashboard screenshot.
 
 ## Dashboard and card
 
 The integration registers `/australian-fire-watch` as its sidebar dashboard.
-The same UI is available as a card:
+Use this YAML to add the full card to another dashboard.
 
     type: custom:australian-fire-watch-card
     display_mode: full
 
-For a compact Home view:
+This compact Home view hides the map.
 
     type: custom:australian-fire-watch-card
     display_mode: compact
     show_map: false
 
-Focused presets are available without managing a wall of section switches:
+For a focused view, choose one of the following presets.
 
-    # Map without the command-centre details
-    type: custom:australian-fire-watch-card
-    display_mode: map_only
-
-    # Warning summary, incidents and feed health
-    type: custom:australian-fire-watch-card
-    display_mode: warnings_only
+| Display mode | Sections |
+| --- | --- |
+| `map_only` | Native map and marker key |
+| `warnings_only` | Summary, incidents and feed health |
 
 Choose **Custom sections** in the visual editor for individual controls. YAML
 users can set `display_mode: custom` and use `show_summary`, `show_map`,
@@ -153,18 +147,19 @@ users can set `display_mode: custom` and use `show_summary`, `show_map`,
 `show_cameras`, and `show_health`. Existing `compact: true` configurations are
 still recognised.
 
-If more than one location is configured, set the summary sensor explicitly:
+If you monitor more than one location, replace the example entity with the
+correct **Status** sensor. A missing selection will not switch to another zone.
 
     type: custom:australian-fire-watch-card
     entity: sensor.australian_fire_watch_home_status
 
-The map is Home Assistant's standard map card. It uses default_zoom: 11,
-auto_fit: false, fit_zones: false, and an unclipped 4:3 layout (16:9 in the
-compact card); this avoids a distant statewide incident pulling the local view
+Home Assistant's native map card uses `default_zoom: 11`,
+`auto_fit: false`, `fit_zones: false` and a 4:3 layout (16:9 in the
+compact card). This avoids a distant statewide incident pulling the local view
 away from the monitored zone or hiding markers below the dashboard's map frame.
 Its native icon-marker mode uses the incident entity's pictogram for event type.
 Red, orange, and yellow marker borders represent Emergency Warning, Watch and
-Act, and Advice; unclassified incidents remain slate and planned burns are
+Act, and Advice. Unclassified incidents remain slate and planned burns are
 green. Australian Fire Watch intentionally filters out unrelated medical,
 storm, transport, and structure-fire events rather than presenting itself as an
 all-hazards service.
@@ -177,10 +172,156 @@ all-hazards service.
 | Other fire | `mdi:fire` |
 | Unclassified record | `mdi:alert-circle` |
 
-The bundled dashboard strategy is also available:
+The [dashboard strategy](examples/fire-season.yaml) supports a dedicated view.
 
     strategy:
       type: custom:australian-fire-watch
+
+## Screenshots
+
+The desktop example above and these mobile examples use synthetic data. Map data
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Available notification buttons depend on the recipient and camera match.
+
+<p align="center">
+  <img src="docs/images/dashboard-mobile.png" width="42%" alt="Mobile dashboard with synthetic incidents">
+  <img src="docs/images/notification-mobile.png" width="42%" alt="Example mobile notification with incident actions">
+</p>
+
+## Jurisdictions and official data
+
+The integration combines the selected incident feeds. A current publisher can
+raise a warning even if another source is down. A partial assessment cannot
+confirm absence. Only NSW and SA supply district forecasts in this revision.
+
+| Jurisdiction | Publisher and product |
+| --- | --- |
+| ACT | ACT Emergency Services Agency CAP incidents |
+| NSW | NSW RFS CAP-AU, Current Incidents GeoJSON, IncidentAlerts, and fire-danger/Total Fire Ban products, optional BOM NSW context |
+| NT | NT Police, Fire and Emergency Services incident-map JSON |
+| Queensland | Queensland Fire Department ESCAD incidents and public warning points |
+| South Australia | CFS CAP-AU incidents and warnings, optional CFS district forecasts |
+| Tasmania | Tasmania Fire Service bushfire and alert KML |
+| Victoria | Emergency Management Victoria public events GeoJSON |
+| Western Australia | Emergency WA's designated public incident and warning RSS feeds |
+
+Every adapter filters for bush, grass, vegetation, or wildfire activity and
+explicit planned burns. Structure, vehicle, and building fires are excluded.
+The upstream record's warning and control fields are never conflated. Official
+warning-area membership and distance to its boundary determine alert relevance
+when polygon geometry is supplied. Marker distance remains a separate display
+field. Missing or stale warning assessments make the warning binary sensor
+unavailable, never Off.
+
+Emergency WA permits automated access only to its designated RSS, CAP-AU, and
+SLIP feeds, with no more than one request per feed every five minutes. Australian
+Fire Watch uses the official all-regions incident and warning RSS links exposed
+on Emergency WA's About page, and its five-minute coordinator interval observes
+that limit. It does not use undocumented Emergency WA API endpoints.
+
+Tasmania uses the public TFS KML products. Australian Fire Watch does not scrape
+TasALERT or use feeds for which the publisher requires prior permission.
+
+## NSW fire-danger enrichment
+
+NSW uses several products to assess incidents and district forecasts.
+
+- NSW RFS is the source of truth for current warning levels, fire-danger
+  ratings, and Total Fire Bans.
+- BOM products add optional fire-weather and Fire Behaviour Index context.
+- Validated current sources can independently raise or escalate a warning.
+- Full incident products and the supplemental warning feed must be current before
+  missing incidents can move toward resolved. Two healthy missing snapshots are
+  required. Uncertainty is not represented as a cleared warning.
+- Relative fire-danger periods are anchored to the source date, rather than
+  relabelling retained data at midnight. Expired declarations are unavailable.
+
+## Entities and automation
+
+| Entity | Purpose |
+| --- | --- |
+| Status | Zone summary, ranked incident, nearby lists and publisher links |
+| Highest priority incident | Leading incident, which may differ from the nearest one |
+| Monitored incident count | Active incidents in scope, with planned activity separate |
+| Official warning in alert radius | On for a qualifying warning, unavailable when absence cannot be assessed |
+| Fire danger today and Total Fire Ban today | District rating and declaration, with additional fields on the rating sensor |
+| Feed health and Feed problem | Source status, timestamps and errors |
+| Notification delivery problem | Pending or failed delivery |
+| Dynamic geo-location entities | Mapped incidents and planned burns |
+
+For automations, handle `unknown` and `unavailable` explicitly. Keep official
+warning level separate from containment, incident type and distance. The
+summary lists up to ten incidents and four planned burns. The map also uses
+the selected entry's geolocation entities beyond those limits.
+
+## Notifications
+
+Select one or more **Notification recipients** in the integration options. The
+picker uses Home Assistant's modern `notify.send_message` entity action. Existing
+fully-qualified `notify.*` actions remain supported in the separate legacy field,
+so upgrades do not break established phone notifications.
+Direct notification delivery, mobile acknowledgement and snooze actions, and
+labelled test alerts are built in. No separate automation is required.
+
+The first current snapshot establishes a baseline without sending existing
+incidents. A labelled test action sends a real test message to configured
+recipients. Mobile actions and priority support depend on the notify provider.
+
+Notifications are raised only for meaningful lifecycle changes such as newly
+qualifying incidents, escalation, de-escalation, leaving the monitored radius,
+or resolution after healthy snapshots.
+
+Direct notifications are staged in persistent storage together with the lifecycle
+change, then delivered separately to each configured recipient. Transient failures
+are retried every 30 seconds with bounded backoff. A newer incident update replaces
+an older pending message. Undelivered messages expire 15 minutes after the first
+scheduled attempt or at the publisher's earlier expiry. The **Notification delivery problem** binary sensor
+exposes failures and pending delivery. Successful delivery means the Home Assistant
+notify action accepted the request, not confirmation that a phone displayed it.
+A restart after delivery but before the acknowledgement is saved can replay a
+message. Stable notification tags limit duplicate notifications.
+
+Emergency Warning updates cannot be silenced by acknowledgement or snooze.
+Android and iOS notification priorities are derived from the official warning
+level. Test alerts are clearly labelled and never use the critical path.
+
+Optional quiet hours can defer normal-priority updates, de-escalations,
+out-of-radius notices, and feed resolutions until a sensible local time. They
+never delay new warnings, escalations, time-sensitive or critical delivery,
+Emergency Warnings, dangerous fire conditions, or user-triggered tests. Quiet
+hours are off by default and use Home Assistant's configured time zone.
+
+An optional blueprint for users who want to own the alert automation is available
+at `blueprints/automation/hallyaus/australian_fire_watch_assigned_alerts.yaml`.
+
+The event is `australian_fire_watch_alert`. Mobile actions use the
+`AUSTRALIAN_FIRE_WATCH_*` prefix. See the [blueprint](blueprints/automation/hallyaus/australian_fire_watch_assigned_alerts.yaml)
+and [service definitions](custom_components/australian_fire_watch/services.yaml).
+
+## Configuration
+
+Use the integration options for most installations. This optional YAML example
+monitors a single SA district. Replace the district with your own.
+
+```yaml
+australian_fire_watch:
+  name: Home
+  zone: zone.home
+  jurisdictions: [SA]
+  sa_fire_danger_district: Mid North
+  monitor_radius_km: 150
+  emergency_radius_km: 100
+  watch_radius_km: 50
+  advice_radius_km: 20
+  unclassified_fire_radius_km: 10
+  stale_after_minutes: 45
+```
+
+For NSW, use `jurisdictions: [NSW]` with `fire_danger_district` and optionally
+`enable_bom_enrichment: true`. Use `notify_entities` for actual notify entities
+and `notify_services` for legacy actions. The legacy singular `jurisdiction`
+key remains accepted. See the [dashboard example](examples/fire-season.yaml)
+and [readiness helpers](examples/readiness-package.yaml).
 
 ## Central Watch cameras
 
@@ -236,142 +377,18 @@ produce no camera match. Distance is to the reported incident point, which may
 represent a warning area rather than the exact fire position. Proximity does
 not confirm visibility, camera direction or online status.
 
-The catalogue was supplied in September 2026 and is bundled with the integration;
-updates to locations require an integration update. There is no public incident
+The catalogue was supplied in September 2026 and is bundled with the integration.
+Updates to locations require an integration update. There is no public incident
 API involved and no video embedding, snapshot capture or background polling of
 Central Watch. Opening a camera link visits the external provider's site, which
 controls access to its viewer.
 
 Camera links and original Central Watch and Watchtowers Networks logos are provided by
 [Watchtowers Networks / Central Watch](https://centralwatch.watchtowers.io/au).
-The Central Watch artwork is adapted into a single **VIEW** image button;
-the Watchtowers Networks attribution logo is unchanged. The provider's branding
+The Central Watch artwork is adapted into a single **VIEW** image button.
+The Watchtowers Networks attribution logo is unchanged. The provider's branding
 remains its property. Other states keep the same fire
 monitoring features and can gain camera links as additional locations are supplied.
-
-## Jurisdictions and official data
-
-Australian emergency data is published separately by each jurisdiction, so
-there is no single national incident schema. Australian Fire Watch uses an
-explicit adapter for each documented public product:
-
-Select every state or territory covered by the zone's monitoring radius. Most
-people need one jurisdiction; border communities may need two or more. The same
-monitoring radius is applied to the combined official incident feeds. If any
-selected jurisdiction is delayed or unavailable, the integration will not
-publish a confirmed no-warning state from the remaining feeds.
-
-| Jurisdiction | Publisher and product |
-| --- | --- |
-| ACT | ACT Emergency Services Agency CAP incidents |
-| NSW | NSW RFS CAP-AU, Current Incidents GeoJSON, IncidentAlerts, and fire-danger/Total Fire Ban products; optional BOM NSW context |
-| NT | NT Police, Fire and Emergency Services incident-map JSON |
-| Queensland | Queensland Fire Department ESCAD current-incidents GeoJSON |
-| South Australia | SA Country Fire Service Alert SA fire CAP feed |
-| Tasmania | Tasmania Fire Service bushfire and alert KML |
-| Victoria | Emergency Management Victoria public events GeoJSON |
-| Western Australia | Emergency WA's designated public incident and warning RSS feeds |
-
-Every adapter filters for bush, grass, vegetation, or wildfire activity and
-explicit planned burns. Structure, vehicle, and building fires are excluded.
-The upstream record's warning and control fields are never conflated. Official
-warning-area membership and distance to its boundary determine alert relevance
-when polygon geometry is supplied; marker distance remains a separate display
-field. Missing or stale warning assessments make the warning binary sensor
-unavailable, never Off.
-
-Emergency WA permits automated access only to its designated RSS, CAP-AU, and
-SLIP feeds, with no more than one request per feed every five minutes. Australian
-Fire Watch uses the official all-regions incident and warning RSS links exposed
-on Emergency WA's About page, and its five-minute coordinator interval observes
-that limit. It does not use undocumented Emergency WA API endpoints.
-
-Tasmania uses the public TFS KML products. Australian Fire Watch does not scrape
-TasALERT or use feeds for which the publisher requires prior permission.
-
-## NSW fire-danger enrichment
-
-The national release preserves the mature NSW pipeline:
-
-- NSW RFS is the source of truth for current warning levels, fire-danger
-  ratings, and Total Fire Bans.
-- BOM products add optional fire-weather and Fire Behaviour Index context.
-- Validated current sources can independently raise or escalate a warning.
-- Full incident products and the supplemental warning feed must be current before
-  missing incidents can move toward resolved. Two healthy missing snapshots are
-  required; uncertainty is not represented as a cleared warning.
-- Relative fire-danger periods are anchored to the source date, rather than
-  relabelling retained data at midnight. Expired declarations are unavailable.
-
-Fire-danger enrichment for other jurisdictions is intentionally shown as
-**Unknown / unavailable** in this release. Users must consult the official state
-or territory source. Unknown never becomes No Rating.
-
-## Notifications
-
-Select one or more **Notification recipients** in the integration options. The
-picker uses Home Assistant's modern `notify.send_message` entity action. Existing
-fully-qualified `notify.*` actions remain supported in the separate legacy field,
-so upgrades do not break established phone notifications.
-Direct notification delivery, mobile acknowledgement and snooze actions, and
-safe test alerts are built into the integration; a separate automation is not
-required.
-Notifications are raised only for meaningful lifecycle changes such as newly
-qualifying incidents, escalation, de-escalation, leaving the monitored radius,
-or resolution after healthy snapshots.
-
-Direct notifications are staged in persistent storage together with the lifecycle
-change, then delivered separately to each configured recipient. Transient failures
-are retried every 30 seconds with bounded backoff. A newer incident update replaces
-an older pending message; undelivered messages expire after 15 minutes (or the
-publisher's earlier expiry). The **Notification delivery problem** binary sensor
-exposes failures and pending delivery. Successful delivery means the Home Assistant
-notify action accepted the request, not confirmation that a phone displayed it.
-A restart after delivery but before the acknowledgement is saved can replay a
-message; stable notification tags limit duplicate notifications.
-
-Emergency Warning updates cannot be silenced by acknowledgement or snooze.
-Android and iOS notification priorities are derived from the official warning
-level. Test alerts are clearly labelled and never use the critical path.
-
-Optional quiet hours can defer normal-priority updates, de-escalations,
-out-of-radius notices, and feed resolutions until a sensible local time. They
-never delay new warnings, escalations, time-sensitive or critical delivery,
-Emergency Warnings, dangerous fire conditions, or user-triggered tests. Quiet
-hours are off by default and use Home Assistant's configured time zone.
-
-An optional blueprint for users who want to own the alert automation is available
-at `blueprints/automation/hallyaus/australian_fire_watch_assigned_alerts.yaml`.
-
-Its event and mobile-action names use the `AUSTRALIAN_FIRE_WATCH_*` prefix.
-
-## Configuration
-
-UI setup is recommended. YAML import is also supported:
-
-    australian_fire_watch:
-      name: Home
-      zone: zone.home
-      jurisdictions:
-        - NSW
-        - QLD
-      notify_entities:
-        - notify.mobile_app_<your_phone>
-      enable_quiet_hours: true
-      quiet_start: "22:00:00"
-      quiet_end: "07:00:00"
-      fire_danger_district: Greater Sydney Region
-      monitor_radius_km: 150
-      emergency_radius_km: 100
-      watch_radius_km: 50
-      advice_radius_km: 20
-      unclassified_fire_radius_km: 10
-      stale_after_minutes: 45
-      enable_bom_enrichment: true
-
-For selections without NSW, omit fire_danger_district; NSW-only enrichment is
-automatically disabled regardless of the checkbox. The legacy singular
-`jurisdiction` YAML key remains accepted and is migrated to a one-item list.
 
 ## Migration from a legacy RFS dashboard
 
@@ -387,26 +404,29 @@ automatically disabled regardless of the checkbox. The legacy singular
 If a release fails:
 
 1. Keep official emergency channels enabled and use them as the source of truth.
-2. In HACS, redownload the previous release.
+2. Check which feeds the older release supports before redownloading it in HACS. Version 1.4.0 cannot restore SA coverage.
 3. Restart Home Assistant.
 4. If necessary, disable the config entry under **Settings → Devices & services**.
 
-Removing the integration stops its entities, panel, services, and notifications;
-it does not remove Home Assistant zones or readiness helpers.
+Removing the integration stops its entities, panel, services, and notifications.
+It does not remove Home Assistant zones or readiness helpers.
 
 ## Development and validation
 
     python -m unittest discover -s tests -v
-    python -m compileall custom_components tests
+    python -m compileall custom_components tests tests_ha
+    node --test tests/frontend-recovery.test.cjs
+    node --check custom_components/australian_fire_watch/frontend/australian-fire-watch-panel.js
 
-The separate runtime suite uses a real Home Assistant testing harness (Python 3.14
-for current Home Assistant releases):
+The runtime tests use the pinned Home Assistant harness with Python 3.14.
+Run them in a separate environment.
 
     python -m pip install -r requirements-test-ha.txt
     python -m pytest -q tests_ha --asyncio-mode=auto
 
-Run this separately from the lightweight unit suite. CI runs both suites, HACS,
-hassfest, Python static checks and JavaScript syntax checks.
+Use `python scripts/check_live_feeds.py` for a separate read-only check of the
+public feeds. It makes real network requests. Respect publisher polling limits.
+The offline suites use synthetic fixtures.
 
 Before restarting a live instance, run Home Assistant's configuration check.
 Tests cover feed parsing, lifecycle safety, native-map packaging, JSON/YAML
@@ -416,8 +436,10 @@ validity, and rejection of private Home Assistant state.
 
 All feed content remains owned by its publisher and is fetched directly by each
 Home Assistant instance. Official URLs and attribution are exposed on the
-integration's feed-health data and dashboard. See THIRD_PARTY_NOTICES.md for
+integration's feed-health data and dashboard. See [third-party notices](THIRD_PARTY_NOTICES.md) for
 publisher and licensing notes.
+
+The downloads badge counts GitHub release asset downloads across releases. It does not measure active households.
 
 ## Licence
 

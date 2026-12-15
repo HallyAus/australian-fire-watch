@@ -108,6 +108,7 @@ class FireWatchGeoLocation(GeolocationEvent):
             return {}
         profile = self.coordinator.jurisdiction_for_incident(incident)
         return {
+            "entry_id": self.coordinator.entry.entry_id,
             "external_id": incident.id,
             "category": incident.warning_level,
             "status": incident.control_status,

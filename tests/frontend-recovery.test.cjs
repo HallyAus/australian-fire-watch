@@ -37,7 +37,7 @@ function environment() {
   });
   function load() {
     vm.runInContext(`(() => { ${source}\nglobalThis.recover = recoverFailedFireWatchCards;
-      globalThis.cameraHelpers = { resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
+      globalThis.cameraHelpers = { extraMapMarkers, normalizeModel, deriveHero, renderBadges, renderHealth, resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
   }
   load();
   return { context, document, intervals, listeners, load,
@@ -209,4 +209,68 @@ test('extra-module and Lovelace loading do not duplicate recovery listeners', ()
   const env = environment(); env.load();
   assert.equal(env.listeners.get('pageshow')?.length, 1);
   assert.equal(env.intervals.length, 1);
+});
+
+test('explicit missing location cannot fall back to another household zone', () => {
+  const { normalizeModel } = environment().context.cameraHelpers;
+  const states = { 'sensor.other': { attributes: { integration: 'australian_fire_watch' } } };
+  assert.equal(normalizeModel({states}, {entity: 'sensor.missing'}).configured, false);
+});
+
+test('elapsed time and partial assessments override a frozen fresh status', () => {
+  const env = environment();
+  const { normalizeModel, deriveHero, renderHealth } = env.context.cameraHelpers;
+  const feed = {status: 'fresh', assessment_complete: true, age_seconds: 0,
+    last_successful_update: new Date(10000).toISOString(), stale_after_seconds: 900};
+  const entity = 'sensor.fixture';
+  const model = () => normalizeModel({states: {[entity]: {state: 'no_current_warning',
+    attributes: {feed, recommended_action: 'No current warning'}}}}, {entity});
+  assert.equal(model().feed.stale, false);
+  feed.status = 'degraded';
+  feed.sources = {sa_danger: {status: 'retained', error: 'fixture'}};
+  assert.match(renderHealth(model(),false), /Some sources unavailable/);
+  assert.match(renderHealth(model(),false), /sa_danger/);
+  assert.doesNotMatch(renderHealth(model(),false), /Receiving updates/);
+  feed.assessment_complete = false;
+  assert.equal(model().feed.stale, true);
+  feed.status = 'fresh';
+  feed.assessment_complete = true;
+  env.tick(901000);
+  assert.equal(model().feed.stale, true);
+  assert.doesNotMatch(JSON.stringify(deriveHero(model())), /No current warning/);
+});
+
+test('warning area uses its own label, distinct from marker distance', () => {
+  const { normalizeIncident, renderBadges } = environment().context.cameraHelpers;
+  assert.match(renderBadges(normalizeIncident({within_warning_area:true,distance_km:80})), /inside warning area/);
+  assert.match(renderBadges(normalizeIncident({within_warning_area:false,distance_to_warning_area_km:2})), /boundary 2.0 km away/);
+  assert.doesNotMatch(renderBadges(normalizeIncident({})), /boundary|inside warning area/);
+});
+
+test('map overflow only includes available markers from this Fire Watch entry', () => {
+  const { normalizeModel } = environment().context.cameraHelpers;
+  const marker = (entry_id, state = '18') => ({ state, attributes: {
+    source: 'australian_fire_watch', entry_id, category: 'Advice', planned_activity: false,
+  }});
+  const states = {
+    'sensor.fixture': {state: 'advice', attributes: {entry_id: 'one', incident_count: 12}},
+    'geo_location.match': marker('one'),
+    'geo_location.other': marker('two'),
+    'geo_location.old': marker('one', 'unavailable'),
+    'geo_location.unrelated': {state: '9', attributes: {source: 'other', entry_id: 'one'}},
+  };
+  const model = normalizeModel({states}, {entity: 'sensor.fixture'});
+  assert.equal(model.extraMarkers.length, 1);
+  assert.equal(model.extraMarkers[0].entityId, 'geo_location.match');
+  assert.equal(model.extraMarkers[0].warning, 'Advice');
+});
+
+test('an out-of-radius warning is labelled in context', () => {
+  const { normalizeModel, deriveHero } = environment().context.cameraHelpers;
+  const states = { 'sensor.fixture': {state:'no_current_warning', attributes:{
+    highest_priority_incident:{warning_level:'Advice'},
+    feed:{status:'fresh', last_successful_update:new Date(10000).toISOString()},
+  }}};
+  assert.equal(deriveHero(normalizeModel({states},{entity:'sensor.fixture'})).title,
+    'Advice outside alert radius');
 });

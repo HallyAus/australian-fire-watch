@@ -370,3 +370,100 @@ async def test_local_notification_publication_preserves_feed_poll_and_health():
     listeners.assert_called_once()
     assert coordinator.last_update_success is False
     assert coordinator.data == {"local": True}
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [{"jurisdictions": ["SA", "QLD"], "sa_fire_danger_district": "Mid North"}],
+    indirect=True,
+)
+async def test_sa_independent_forecast_and_retained_warning(
+    hass, entry, feeds, feed_client
+):
+    from custom_components.australian_fire_watch.const import ADELAIDE_TZ
+
+    now = datetime.now(timezone.utc)
+    local = now.astimezone(ADELAIDE_TZ).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    start = local.astimezone(timezone.utc).isoformat()
+    end = (local + timedelta(days=1)).astimezone(timezone.utc).isoformat()
+    xml = f"""<product><updated>{now.isoformat()}</updated><header>
+      <feedAvailable>true</feedAvailable><forecastActive>true</forecastActive></header>
+      <forecast><area type="fire-district" description="Mid North">
+      <forecast-period start-time-utc="{start}" end-time-utc="{end}">
+        <text type="fire_danger">Extreme</text><text type="fire_ban">true</text><text type="fbi">82</text>
+      </forecast-period></area></forecast></product>"""
+    feeds["sa_danger"] = snapshot("sa_danger", xml.encode())
+    feeds["sa_cap"] = snapshot(
+        "sa_cap", f"<feed><updated>{now.isoformat()}</updated></feed>".encode()
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN]["entries"][entry.entry_id]
+    try:
+        assert coordinator.data["danger"]["today"]["fbi"] == 82
+        assert FireWatchTotalFireBanBinarySensor(coordinator).is_on is True
+        assert coordinator.data["feed"]["status"] == "fresh"
+        feeds["sa_danger"] = snapshot("sa_danger", xml.encode(), current=False)
+        warning = f"""<feed><updated>{now.isoformat()}</updated><entry><content><alert>
+        <status>Actual</status><msgType>Alert</msgType><incidents>F-261215-0001 Test</incidents>
+        <info><event>Grass Fire</event><parameter><valueName>WarningLevel</valueName>
+        <value>Watch and Act</value></parameter><area><circle>-33,151 0</circle></area></info>
+        </alert></content></entry></feed>"""
+        feeds["sa_cap"] = snapshot("sa_cap", warning.encode())
+        await coordinator.async_refresh()
+        assert coordinator.data["feed"]["status"] == "degraded"
+        assert coordinator.data["feed"]["assessment_complete"]
+        assert coordinator.data["status"] == "watch_and_act"
+        assert coordinator.last_events[0].qualifies_for_alert
+        assert not FireWatchTotalFireBanBinarySensor(coordinator).available
+        assert coordinator.data["danger"]["today"]["fbi"] is None
+        frozen = warning.replace(
+            now.isoformat(), (now - timedelta(hours=2)).isoformat()
+        )
+        feeds["sa_cap"] = replace(
+            snapshot("sa_cap", frozen.encode()), not_modified=True
+        )
+        await coordinator.async_refresh()
+        assert coordinator.data["status"] == "unavailable"
+        assert coordinator.data["official_warning_level"] == "Watch and Act"
+        assert not FireWatchActiveWarningBinarySensor(coordinator).available
+        assert not coordinator.data["feed"]["sources"]["sa_cap"]["assessment_current"]
+        assert not coordinator.last_events
+        feeds["sa_cap"] = snapshot(
+            "sa_cap",
+            f"<feed><updated>{(now - timedelta(hours=2)).isoformat()}</updated></feed>".encode(),
+        )
+        for _ in range(2):
+            await coordinator.async_refresh()
+            assert coordinator.data["status"] == "unavailable"
+            assert not coordinator.last_events
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+def test_sa_config_selection():
+    from custom_components.australian_fire_watch.config_flow import (
+        _prepare,
+        _valid,
+        _schema,
+    )
+    from custom_components.australian_fire_watch import YAML_ENTRY_SCHEMA
+
+    values = YAML_ENTRY_SCHEMA(
+        {"jurisdictions": ["SA"], "sa_fire_danger_district": "Mid North"}
+    )
+    assert _prepare(values)["sa_fire_danger_district"] == "Mid North"
+    assert _prepare(values)["fire_danger_district"] == ""
+    assert (
+        _prepare({**values, "jurisdictions": ["SA", "NSW"]})["sa_fire_danger_district"]
+        == ""
+    )
+    assert not _valid({**values, "jurisdictions": []})
+    schema = _schema(_prepare(values))
+    form = schema({"jurisdictions": ["SA"], "sa_fire_danger_district": "Mid North"})
+    assert _valid(form)
+    assert _prepare(form)["sa_fire_danger_district"] == "Mid North"
+    assert _prepare(schema({"jurisdictions": ["SA"]}))["sa_fire_danger_district"] == ""

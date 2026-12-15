@@ -7,7 +7,6 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 
 from .cameras import CONF_CAMERA_RADIUS, CONF_ENABLE_CAMERAS, DEFAULT_CAMERA_RADIUS_KM
@@ -47,6 +46,8 @@ from .const import (
     DEFAULT_ZONE,
     DOMAIN,
     FIRE_DANGER_DISTRICTS,
+    CONF_SA_DISTRICT,
+    SA_DISTRICTS,
     config_entry_unique_id,
     jurisdiction_codes,
 )
@@ -81,17 +82,31 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
             default=list(jurisdiction_codes(defaults)),
         ): selector.SelectSelector(
             selector.SelectSelectorConfig(
-                options=list(JURISDICTION_OPTIONS),
+                options=[
+                    selector.SelectOptionDict(
+                        value=option["value"], label=option["label"]
+                    )
+                    for option in JURISDICTION_OPTIONS
+                ],
                 mode=selector.SelectSelectorMode.DROPDOWN,
                 multiple=True,
             )
         ),
         vol.Optional(
             CONF_DISTRICT,
-            default=defaults.get(CONF_DISTRICT, DEFAULT_DISTRICT),
+            default=defaults.get(CONF_DISTRICT) or DEFAULT_DISTRICT,
         ): selector.SelectSelector(
             selector.SelectSelectorConfig(
                 options=list(FIRE_DANGER_DISTRICTS),
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        ),
+        vol.Optional(
+            CONF_SA_DISTRICT,
+            description={"suggested_value": defaults.get(CONF_SA_DISTRICT) or None},
+        ): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(SA_DISTRICTS),
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
@@ -119,9 +134,7 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
         ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         vol.Required(
             CONF_ENABLE_QUIET_HOURS,
-            default=defaults.get(
-                CONF_ENABLE_QUIET_HOURS, DEFAULT_ENABLE_QUIET_HOURS
-            ),
+            default=defaults.get(CONF_ENABLE_QUIET_HOURS, DEFAULT_ENABLE_QUIET_HOURS),
         ): selector.BooleanSelector(),
         vol.Required(
             CONF_QUIET_START,
@@ -197,17 +210,17 @@ def _prepare(data: dict[str, Any]) -> dict[str, Any]:
     result[CONF_JURISDICTIONS] = list(jurisdiction_codes(result))
     result.pop(CONF_JURISDICTION, None)
     if "NSW" not in result[CONF_JURISDICTIONS]:
-        # District products are NSW-only in this release. Never display an NSW
-        # district rating for a location configured in another jurisdiction.
         result[CONF_DISTRICT] = ""
+    if "SA" not in result[CONF_JURISDICTIONS] or "NSW" in result[CONF_JURISDICTIONS]:
+        result[CONF_SA_DISTRICT] = ""
+    else:
+        result.setdefault(CONF_SA_DISTRICT, "")
     result[CONF_NOTIFY_SERVICES] = _notify_list(result.get(CONF_NOTIFY_SERVICES, []))
     notify_entities = result.get(CONF_NOTIFY_ENTITIES, [])
     result[CONF_NOTIFY_ENTITIES] = (
         list(notify_entities) if isinstance(notify_entities, list) else []
     )
-    result[CONF_QUIET_START] = str(
-        result.get(CONF_QUIET_START, DEFAULT_QUIET_START)
-    )
+    result[CONF_QUIET_START] = str(result.get(CONF_QUIET_START, DEFAULT_QUIET_START))
     result[CONF_QUIET_END] = str(result.get(CONF_QUIET_END, DEFAULT_QUIET_END))
     readiness = result.get(CONF_READINESS_ENTITIES, [])
     result[CONF_READINESS_ENTITIES] = (
@@ -228,7 +241,7 @@ def _prepare(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _valid(data: dict[str, Any]) -> bool:
-    if not jurisdiction_codes(data):
+    if not data.get(CONF_JURISDICTIONS):
         return False
     services = _notify_list(data.get(CONF_NOTIFY_SERVICES, []))
     if any(not item.startswith("notify.") for item in services):
@@ -255,7 +268,7 @@ class FireWatchConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             if _valid(user_input):
@@ -269,7 +282,9 @@ class FireWatchConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="user", data_schema=_schema(user_input or {}), errors=errors
         )
 
-    async def async_step_import(self, user_input: dict[str, Any]) -> FlowResult:
+    async def async_step_import(
+        self, user_input: dict[str, Any]
+    ) -> config_entries.ConfigFlowResult:
         data = _prepare(user_input)
         unique = config_entry_unique_id(data)
 
@@ -309,7 +324,7 @@ class FireWatchOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             if _valid(user_input):

@@ -1,5 +1,25 @@
 # Australian Fire Watch status
 
+## Unreleased source review, 15 December 2026
+
+The public v1.4.0 tag and the 1.4.1 development baseline both use the retired
+SA feed. See [issue 22](https://github.com/HallyAus/australian-fire-watch/issues/22)
+and the [CFS product directory](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/rss-feeds.jsp).
+
+- Switch to CFS CAP-AU and reject retirement notices. Merge warning polygons
+  and points by CFS incident number while preserving the official level,
+  instructions and point location. A frozen feed cannot confirm resolution.
+- Add optional SA district forecasts with Adelaide date handling. A failed
+  forecast leaves the ban unknown without blocking current incident alerts.
+  NSW remains the district source on entries that include NSW.
+- Distinguish retained warnings from current records across jurisdictions.
+  Show partial outages, warning area proximity and out-of-radius warnings.
+  Include matching geolocation markers beyond the summary's list limits.
+- Expand the README, dashboard example, feed checker and regression tests.
+
+The native map uses markers. Consult CFS for the full warning geometry.
+This source change does not publish a HACS release.
+
 ## 1.3.2 Lovelace configuration-error recovery
 
 - Ask Home Assistant's connected `hui-card` wrapper to recreate a late-loading

@@ -1,11 +1,12 @@
 """Read-only contract check for every configured official feed.
 
 This intentionally checks transport and parser compatibility without asserting
-that a feed contains an incident. A valid empty response is normal and safe.
+that a feed contains an incident. A valid empty response does not establish safety.
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 import sys
@@ -28,7 +29,14 @@ from custom_components.australian_fire_watch.const import (  # noqa: E402
     GEOJSON_URL,
     INCIDENT_ALERTS_URL,
     VERSION,
+    SA_DANGER_URL,
+    SA_DISTRICTS,
+    DEFAULT_STALE_AFTER_MINUTES,
 )
+from custom_components.australian_fire_watch.sa_danger import (
+    parse_sa_danger,
+    sa_danger_days,
+)  # noqa: E402
 from custom_components.australian_fire_watch.jurisdictions import (  # noqa: E402
     JURISDICTIONS,
 )
@@ -61,6 +69,7 @@ def _regional_parser(code: str, parser_name: str) -> Parser:
 
 def _contracts() -> list[tuple[str, str, Parser]]:
     contracts: list[tuple[str, str, Parser]] = [
+        ("SA/sa_danger", SA_DANGER_URL, parse_sa_danger),
         ("NSW/rfs_cap", CAP_URL, parse_cap),
         ("NSW/rfs_geojson", GEOJSON_URL, parse_geojson),
         (
@@ -108,8 +117,33 @@ def main() -> int:
             body, content_type = _fetch(url)
             result = parser(body)
             if isinstance(result, ParsedFeed):
+                if result.metadata.get("snapshot_complete") is False:
+                    raise ValueError("incomplete official feed snapshot")
+                if name == "SA/sa_cap":
+                    issued = result.generated_at
+                    if (
+                        issued is None
+                        or not -300
+                        <= (datetime.now(timezone.utc) - issued).total_seconds()
+                        <= DEFAULT_STALE_AFTER_MINUTES * 60
+                    ):
+                        raise ValueError(
+                            "SA CAP publisher timestamp outside freshness window"
+                        )
                 count = len(fire_incidents_only(result).incidents)
                 summary = f"{count} filtered incident(s)"
+            elif name == "SA/sa_danger":
+                for district in SA_DISTRICTS:
+                    day = sa_danger_days(result, district, datetime.now(timezone.utc))[
+                        "today"
+                    ]
+                    if (
+                        not day["available"]
+                        or day["rating"] == "Unknown"
+                        or day["total_fire_ban"] is None
+                    ):
+                        raise ValueError(f"Incomplete district forecast for {district}")
+                summary = f"{len(SA_DISTRICTS)} current district forecasts"
             elif isinstance(result, dict):
                 summary = f"{len(result)} top-level record(s)"
             else:

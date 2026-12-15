@@ -9,6 +9,7 @@
           "name": "Location name",
           "zone": "Home Assistant zone",
           "jurisdictions": "States and territories to monitor",
+          "sa_fire_danger_district": "SA fire ban district (optional, NSW takes priority if selected)",
           "fire_danger_district": "NSW fire weather district (NSW only)",
           "weather_entity": "Weather entity (optional context only)",
           "readiness_entities": "Household readiness checkboxes (optional)",
@@ -30,7 +31,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Use fully-qualified notify.* services and make the monitoring radius at least as large as every alert radius."
+      "invalid_settings": "Select at least one jurisdiction, use fully-qualified notify.* services and make the monitoring radius at least as large as every alert radius."
     },
     "abort": {
       "already_configured": "This jurisdiction selection and zone are already configured."
@@ -45,6 +46,7 @@
           "name": "Location name",
           "zone": "Home Assistant zone",
           "jurisdictions": "States and territories to monitor",
+          "sa_fire_danger_district": "SA fire ban district (optional, NSW takes priority if selected)",
           "fire_danger_district": "NSW fire weather district (NSW only)",
           "weather_entity": "Weather entity (optional context only)",
           "readiness_entities": "Household readiness checkboxes (optional)",
@@ -66,7 +68,7 @@
       }
     },
     "error": {
-      "invalid_settings": "Use fully-qualified notify.* services and make the monitoring radius at least as large as every alert radius.",
+      "invalid_settings": "Select at least one jurisdiction, use fully-qualified notify.* services and make the monitoring radius at least as large as every alert radius.",
       "duplicate_selection": "Another entry already monitors this zone, jurisdiction selection, and NSW district."
     }
   }
