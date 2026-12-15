@@ -11,8 +11,10 @@
   improvements. Use the same wording in the assigned-alert blueprint.
 - Separate planned waits from delivery failures. Show scheduling, recipients,
   acceptance and retry status on both the compact card and the full dashboard.
-- Refresh the phone and desktop layouts and include synthetic previews in
-  the [dashboard guide](README.md#dashboard-and-card).
+- Redesign the main warning and compact card with local vector artwork and
+  category gauges. Add shortcuts to incident, forecast, warning and reminder
+  details. See the [dashboard guide](README.md#dashboard-and-card) for
+  synthetic phone, desktop and forecast previews.
 
 ## Unreleased source review, 15 December 2026
 

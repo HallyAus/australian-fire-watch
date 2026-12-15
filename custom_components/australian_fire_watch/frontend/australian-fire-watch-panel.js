@@ -890,6 +890,73 @@ const icon = (name) => {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths[name] || paths.fire}</svg>`;
 };
 
+// Decorative vector panorama. No network requests or location data. The
+// deterministic tree line is built once, not on Home Assistant state updates.
+const rangesArtwork = (() => {
+  let seed = 33;
+  const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+  const ridge = (colour, heights, texture) => {
+    let path = "M0 260";
+    for (let x = 0; x < 1200; x += 2) {
+      const pos = x / 1200 * (heights.length - 1);
+      const i = Math.floor(pos);
+      const height = heights[i] + (heights[i + 1] - heights[i]) * (pos - i);
+      path += "L" + x + " " + Math.round(height + Math.sin(x / 7) * 1.35 + random() * texture);
+    }
+    return '<path fill="' + colour + '" d="' + path + 'L1200 260Z"/>';
+  };
+  // The spreading canopy is made of small groups of tapered leaves.
+  let leaves = "";
+  for (let i = 0; i < 96; i++) {
+    const a = i * 2.4, r = Math.sqrt(random());
+    const x = Math.round(Math.cos(a) * r * 26), y = Math.round(Math.sin(a) * r * 11);
+    leaves += "M" + x + " " + y + "q-4 -4 -7 -1l4 1 -4 3 5 -2 -1 6 4 -5 3 4 -1 -5 5 1 -4 -3z";
+  }
+  const crown = [[-61,-87,.72],[-33,-83,.62],[-42,-124,.74],[-23,-140,.6],[-2,-100,.43],
+    [13,-146,.84],[47,-135,.75],[49,-99,.7],[70,-107,.64],[25,-70,.48],[-69,-61,.42]]
+    .map(([x,y,s]) => '<use href="#leaves" transform="translate(' + x + ' ' + y + ') rotate(' + Math.round(random()*30-15) + ') scale(' + s + ')"/>').join("");
+  const gum = (x, y, size, mirror = false) => '<use href="#gum" transform="translate(' + x + ' ' + y + ') scale(' + (mirror ? -size : size) + ' ' + size + ')"/>';
+  const trees = (x, y, count, size, slope) => Array.from({length:count}, (_, i) =>
+    gum(Math.round(x + i * size * 39), Math.round(y + slope * i), (size * (.35 + random() * .7)).toFixed(2), random() > .5)
+  ).join("");
+  return "url(\"data:image/svg+xml," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="#485a72"/><stop offset=".48" stop-color="#e49a65"/><stop offset=".76" stop-color="#ffcd83"/>
+        </linearGradient>
+        <radialGradient id="glow">
+          <stop stop-color="#fff0a4"/><stop offset=".42" stop-color="#ffb657" stop-opacity=".85"/><stop offset="1" stop-color="#ef9357" stop-opacity="0"/>
+        </radialGradient>
+        <path id="leaves" d="${leaves}"/>
+        <g id="gum">
+          <path d="M-6 1Q-3 -22 -9 -46L-11 -63 -24 -74 -48 -76 -64 -84 -48 -78 -35 -79 -44 -84 -31 -79 -23 -77 -13 -70 -19 -88 -32 -102 -44 -121 -31 -106 -33 -119 -28 -103 -17 -92 -17 -113 -26 -132 -15 -115 -13 -101 -6 -120 9 -144 0 -124 10 -130 24 -136 43 -136 26 -134 14 -130 17 -143 11 -127 0 -120 -13 -89 -4 -63 4 -74 3 -96 7 -74 18 -83 27 -97 45 -108 29 -94 48 -96 68 -109 51 -94 29 -92 20 -81 29 -76 36 -76 29 -73 18 -78 7 -68 -3 -55 -2 -32 5 0Z"/>
+          <path fill="none" stroke="currentColor" stroke-width="1.3" d="M-9 -51Q-38 -48 -49 -59L-70 -62M-41 -55L-48 -72M-6 -75L-4 -100M5 -127L30 -139M-33 -103L-47 -106M-7 -111L-28 -123M-20 -74L-37 -90M32 -94L53 -100"/>
+          ${crown}
+        </g>
+      </defs>
+      <path fill="url(#sky)" d="M0 0H1200V260H0Z"/>
+      <ellipse cx="874" cy="109" rx="340" ry="205" fill="url(#glow)"/>
+      <circle cx="874" cy="108" r="43" fill="#fff2b5"/>
+      <path fill="#ffdfa2" opacity=".42" d="M540 64l115 4 31 -4 108 10 -104 -3 -25 3zM690 93l94 -3 52 6 32 4 -66 -4 -45 1zM859 52l64 -8 41 2 85 -15 -29 14 -72 6zM750 114l67 -4 63 7 -71 -2z"/>
+      ${ridge("#cb8758",[100,100,100,100,100,100,100,106,99,128,126,101,125,134,120,128,108,105,77,95,92],3)}
+      ${ridge("#a6684f",[114,119,123,109,110,120,120,123,120,137,128,140,152,146,139,137,126,120,114,117,108],4)}
+      ${ridge("#815447",[154,120,118,130,127,126,135,112,129,115,138,150,166,169,154,154,145,137,135,122,115],5)}
+      ${ridge("#62404a",[151,123,116,157,135,126,136,148,143,164,152,163,175,184,179,164,158,155,135,145,134],5)}
+      <g color="#433849" fill="currentColor">${trees(740,199,48,.26,-1.55)}</g>
+      ${ridge("#433849",[170,180,155,169,155,159,165,174,156,177,165,173,191,194,186,177,169,158,149,140,127],6)}
+      <g color="#25283a" fill="currentColor">${trees(460,171,22,.41,2.9)}${trees(890,215,21,.42,-2.8)}</g>
+      ${ridge("#25283a",[174,168,170,171,170,154,160,156,167,178,191,205,216,224,221,210,202,188,173,165,160],8)}
+      <g color="#111a26" fill="currentColor">
+        ${trees(785,271,23,.55,-2.8)}
+        ${gum(981,231,.64,true)}${gum(1098,223,1.47)}${gum(1183,202,1.05,true)}
+        ${gum(564,238,.81,true)}${trees(380,219,15,.53,3)}
+      </g>
+      ${ridge("#111a26",[190,180,185,179,172,165,186,199,217,223,226,248,256,261,247,235,217,210,206,202,167],6)}
+      <path d="M737 78q7 0 10 4 2 -5 9 -6 -7 3 -9 9 -4 -5 -10 -7M772 64q4 0 6 3 2 -4 6 -4 -5 2 -6 6zM761 87q5 1 6 3 1 -3 6 -5 -4 3 -6 7z" fill="#543b32"/>
+    </svg>`) + "\")";
+})();
+
 const STYLES = `
   :host {
     display: block;
@@ -1069,68 +1136,13 @@ const STYLES = `
     box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
   }
 
-  .command-brief {
-    overflow: hidden;
-    margin-bottom: 12px;
-    border: 1px solid var(--fw-border);
-    border-radius: 20px;
-    background: var(--fw-surface);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
-  }
-
-  .brief-status {
-    position: relative;
-    overflow: hidden;
-    padding: 16px;
-    color: white;
-    background: linear-gradient(135deg, #334155, #1e293b);
-  }
-  .brief-status.severity-emergency { background: linear-gradient(135deg, var(--fw-red-dark), var(--fw-red)); }
-  .brief-status.severity-watch { background: linear-gradient(135deg, #7c2d12, var(--fw-orange)); }
-  .brief-status.severity-advice { background: #715b08; }
-  .brief-status.severity-moderate { background: #1e3a4b; }
-  .brief-status.severity-unknown { background: linear-gradient(135deg, #334155, #1e293b); }
-  .brief-status::after {
-    position: absolute;
-    right: -54px;
-    bottom: -92px;
-    width: 190px;
-    height: 190px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, .07);
-    content: "";
-    pointer-events: none;
-  }
-  .brief-heading { position: relative; z-index: 1; display: flex; gap: 11px; align-items: flex-start; }
-  .brief-heading .hero-icon { width: 42px; height: 42px; }
-  .brief-heading .hero-icon .icon { width: 23px; height: 23px; }
-  .brief-heading h2 { margin: 0 0 3px; font-size: clamp(1.45rem, 7vw, 2.2rem); }
-  .brief-action { margin: 0; font-size: 1rem; font-weight: 900; }
-  .brief-summary { position: relative; z-index: 1; max-width: 760px; margin: 10px 0 0; color: rgba(255, 255, 255, .9); font-size: .91rem; }
-  .brief-freshness { position: relative; z-index: 1; display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; color: rgba(255, 255, 255, .84); font-size: .76rem; font-weight: 800; }
-  .brief-freshness .icon { width: 15px; height: 15px; }
-
-  .brief-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-bottom: 1px solid var(--fw-border);
-  }
-  .brief-fact {
-    min-width: 0;
-    min-height: 70px;
-    padding: 10px 12px;
-    border-right: 1px solid var(--fw-border);
-    border-bottom: 1px solid var(--fw-border);
-  }
-  .brief-fact:nth-child(2n) { border-right: 0; }
-  .brief-fact:nth-last-child(-n + 2) { border-bottom: 0; }
-  .brief-fact span { display: block; color: var(--fw-muted); font-size: .68rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-  .brief-fact strong { display: block; margin-top: 3px; overflow-wrap: anywhere; font-size: .98rem; line-height: 1.2; }
-  .brief-fact small { display: block; margin-top: 2px; color: var(--fw-muted); font-size: .74rem; }
-  .brief-fact.rating-catastrophic strong { color: #ff7b7b; }
-  .brief-fact.rating-extreme strong { color: #ff9a67; }
-  .brief-fact.rating-high strong,
-  .brief-fact .ban-declared { color: #ffd75e; }
+  .brief-status { position:relative; overflow:hidden; background:var(--wash); }
+  .brief-freshness { display:inline-flex; align-items:center; gap:6px; }
+  .brief-freshness .icon { width:15px; height:15px; }
+  .brief-facts { display:grid; }
+  .brief-fact { min-width:0; }
+  .brief-fact span,.brief-fact small { display:block; color:var(--fw-muted); }
+  .brief-fact strong { display:block; line-height:1.2; overflow-wrap:anywhere; }
 
   .brief-warning-line {
     display: flex;
@@ -1171,8 +1183,10 @@ const STYLES = `
   .info-drawer:first-child { border-top: 0; }
   .info-drawer > summary { justify-content: space-between; min-height: 58px; padding: 8px 0; list-style: none; }
   .info-drawer > summary::-webkit-details-marker { display: none; }
-  .drawer-title { display: grid; min-width: 0; }
-  .drawer-title strong { font-size: .98rem; }
+  .info-drawer > summary { gap:12px; min-height:68px; }
+  .info-drawer > summary > .icon { width:21px; height:21px; color:var(--fw-muted); }
+  .drawer-title { display: grid; min-width: 0; flex:1 1 auto; }
+  .drawer-title strong { font-size: .98rem; font-weight:630; }
   .drawer-title small { overflow: hidden; color: var(--fw-muted); font-size: .76rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .drawer-chevron { transition: transform 150ms ease; }
   .info-drawer[open] > summary .drawer-chevron { transform: rotate(180deg); }
@@ -1274,21 +1288,23 @@ const STYLES = `
 
   .forecast-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .forecast-card { overflow: hidden; border: 1px solid var(--fw-border); border-radius: 15px; background: rgba(0,0,0,.08); }
-  .forecast-rating { min-height: 78px; padding: 12px; }
-  .forecast-rating.severity-emergency { background: var(--fw-red); color: white; }
-  .forecast-rating.severity-watch { background: var(--fw-orange); color: white; }
-  .forecast-rating.severity-advice { background: var(--fw-yellow); color: #231f00; }
-  .forecast-rating.severity-moderate { background: var(--fw-green); color: white; }
-  .forecast-rating.severity-unknown { background: var(--fw-neutral); color: white; }
-  .day-label { display: block; margin-bottom: 3px; font-size: .78rem; font-weight: 900; text-transform: uppercase; }
-  .rating-label { display: block; font-size: clamp(1.15rem, 4vw, 1.5rem); font-weight: 900; }
-  .forecast-details { padding: 11px 12px; }
+  .forecast-rating { display:flex; align-items:center; gap:12px; padding:16px; background:color-mix(in srgb,var(--dot, #8fa1b5) 10%,transparent); }
+  .forecast-rating .rating-dial { width:62px; margin-left:auto; }
+  .forecast-rating.rating-catastrophic { background:var(--fw-red-dark); color:white; }
+  .day-label { display:block; margin-bottom:2px; font-size:.82rem; font-weight:600; }
+  .rating-label { display:block; font-size:1.55rem; letter-spacing:-.025em; font-weight:670; overflow-wrap:anywhere; }
+  .forecast-details { padding:10px 16px 14px; font-size:.92rem; }
+  .forecast-details p { margin:8px 0 0; }
+  @container (max-width:720px) { .forecast-grid { grid-template-columns:1fr; } }
   .metric-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--fw-border); }
   .metric-row:last-child { border-bottom: 0; }
   .metric-row strong { text-align: right; }
-  .ban-yes { color: #ffcf66; }
-  .weather-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .weather-fact { padding: 5px 8px; border-radius: 8px; background: rgba(127,127,127,.14); font-size: .82rem; }
+  .ban-yes { color:inherit; border-bottom:2px solid #ed993a; }
+  .weather-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(115px,30%)),1fr)); gap:6px; margin-top:8px; }
+  .weather-fact { padding:9px 10px; border-radius:10px; background:rgba(127,127,127,.12); color:var(--fw-muted); font-size:.79rem; overflow-wrap:anywhere; }
+  .weather-fact strong { display:block; font-weight:600; margin-top:2px; color:var(--primary-text-color,#ecf2f8); font-size:.89rem; }
+  .weather-context { margin-top:12px; }
+  .weather-context .eyebrow { font-size:.69rem; font-weight:650; }
   .weather-warning-list { display: grid; gap: 8px; margin-top: 12px; }
   .weather-warning {
     padding: 12px;
@@ -1297,6 +1313,7 @@ const STYLES = `
     background: rgba(250,204,21,.09);
   }
   .weather-warning p { margin-bottom: 8px; }
+  .weather-warning .button-link { font-weight:600; font-size:.9rem; }
   .bom-attribution-wrap {
     display: flex;
     align-items: center;
@@ -1457,7 +1474,6 @@ const STYLES = `
 
   .compact-kicker-row,
   .compact-title-row,
-  .compact-danger,
   .compact-actions {
     display: flex;
     align-items: center;
@@ -1481,21 +1497,15 @@ const STYLES = `
   .compact-title-row h2 { margin: 0; font-size: 1.35rem; line-height: 1.18; }
   .compact-title-row p { margin: 3px 0 0; font-size: .93rem; font-weight: 800; }
 
-  .compact-danger {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-bottom: 1px solid var(--fw-border);
+  .compact-card .brief-facts { gap:0; margin:0; border-bottom:1px solid var(--fw-border); }
+  .compact-card .brief-facts .brief-fact { padding:11px 14px; border-radius:0; border:none; border-right:1px solid var(--fw-border); }
+  .compact-card .brief-facts .brief-fact:last-child { border-right:0; }
+  .compact-card .brief-fact strong { font-size:1.1rem; margin:3px 0; }
+  .compact-card .brief-fact span, .compact-card .brief-fact small { font-size:.76rem; }
+  @container (max-width:849px) {
+    .compact-card .brief-facts .brief-fact:nth-child(2n) { border-right:0; }
+    .compact-card .brief-facts .brief-fact:nth-child(-n+2) { border-bottom:1px solid var(--fw-border); }
   }
-  .compact-metric { min-width: 0; min-height: 68px; padding: 10px 12px; border-right: 1px solid var(--fw-border); border-bottom: 1px solid var(--fw-border); }
-  .compact-metric:nth-child(2n) { border-right: 0; }
-  .compact-metric:nth-last-child(-n + 2) { border-bottom: 0; }
-  .compact-metric span { display: block; color: var(--fw-muted); font-size: .69rem; font-weight: 900; letter-spacing: .055em; text-transform: uppercase; }
-  .compact-metric strong { display: block; margin-top: 3px; overflow-wrap: anywhere; font-size: .94rem; line-height: 1.25; }
-  .compact-metric small { display: block; margin-top: 2px; color: var(--fw-muted); font-size: .72rem; }
-  .compact-metric.rating-catastrophic strong { color: #ff7b7b; }
-  .compact-metric.rating-extreme strong { color: #ff9a67; }
-  .compact-metric.rating-high strong,
-  .compact-metric .ban-declared { color: #ffd75e; }
 
   .compact-priority { padding: 12px 14px; border-bottom: 1px solid var(--fw-border); }
   .compact-priority .badges { margin-bottom: 7px; }
@@ -1542,14 +1552,7 @@ const STYLES = `
     .app-shell { padding: 0 20px 50px; }
     .command-nav { margin-inline: -20px; padding-inline: 20px; }
     .hero { padding: 24px; }
-    .brief-status { padding: 20px; }
-    .brief-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .brief-fact { border-right: 1px solid var(--fw-border); border-bottom: 0; }
-    .brief-fact:nth-child(2n) { border-right: 1px solid var(--fw-border); }
-    .brief-fact:last-child { border-right: 0; }
     .layout-grid { grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr); }
-    .forecast-card { display: grid; grid-template-columns: minmax(140px, .8fr) minmax(170px, 1.2fr); }
-    .forecast-rating { min-height: 100%; }
     .health-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .official-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
@@ -1578,60 +1581,110 @@ const STYLES = `
     .compact-actions { align-items: stretch; flex-direction: column; }
   }
 
-  /* Status and the matching incident share a row when the card is wide. */
+  /* Respond to the card width, including narrow Lovelace columns. */
   .app-shell, .compact-shell { container-type: inline-size; }
-  .brief-top { display: grid; min-width: 0; }
-  .brief-top > * { min-width: 0; }
-  .brief-status, .compact-status {
-    --accent: #8ed6ff;
-    background: linear-gradient(112deg, #142637, #1c3950);
-    border-left: 4px solid var(--accent);
+  .watch-mark { display:grid; place-items:center; width:36px; }
+  .watch-mark svg { width:100%; height:40px; filter:drop-shadow(0 3px 10px #f9ab4326); }
+  .command-nav { gap:12px; min-height:76px; margin-bottom:16px; box-shadow:none; }
+  .command-nav-context strong { font-size:1.17rem; font-weight:700; letter-spacing:-.035em; }
+  .command-nav-context span { font-size:.82rem; letter-spacing:0; text-transform:none; font-weight:500; }
+  .command-nav-context .icon { vertical-align:-.15em; width:1em; height:1em; }
+  .watch-tools { display:flex; gap:9px; align-items:center; }
+  .watch-tools .home-exit, .watch-alerts { display:flex; align-items:center; justify-content:center; gap:7px; background:var(--fw-surface); color:inherit; border:1px solid var(--fw-border); border-radius:14px; padding:0 12px; font-size:.85rem; font-weight:600; cursor:pointer; min-width:44px; }
+  .watch-tools .home-exit { padding:0; }
+  .watch-alerts .icon { width:17px; }
+  .watch-alerts.attention { border-color:#ed993a; }
+  .watch-tools .nav-feed-status { margin-right:10px; font-weight:600; font-size:.82rem; gap:9px; }
+  .forecast-card,.weather-warning-list, #district-forecast, #incident-list, #delivery-settings { scroll-margin-top:calc(92px + env(safe-area-inset-top)); }
+  .command-brief { overflow:visible; background:none; border:none; box-shadow:none; margin-bottom:14px; }
+  .brief-top { overflow:hidden; border-radius:21px; background:var(--fw-surface); box-shadow:0 6px 18px #0001; }
+  .brief-status, .compact-status { --accent:#a6def7; --wash:#0e2135; --art:${rangesArtwork}; color:white; isolation:isolate; }
+  .severity-advice { --accent:#ffda61; --wash:#111d2b; }
+  .severity-watch { --accent:#ffba79; --wash:#452415; }
+  .severity-emergency { --accent:white; --wash:#8e141c; --art:none; }
+  .severity-unknown { --accent:#e0edf7; --wash:#162739; }
+  .brief-status { display:flex; flex-direction:column; justify-content:center; min-height:clamp(232px,22cqi,273px); padding:26px 32px; }
+  .brief-status::before,.compact-status::before {
+    content:""; position:absolute; inset:0; z-index:-2; background-image:var(--art);
+    background-size:max(100%,950px) 100%; background-position:80% center; background-repeat:no-repeat;
   }
-  .brief-status.severity-advice, .compact-status.severity-advice {
-    --accent: #ffdc58;
-    background: linear-gradient(112deg, #172332 15%, #353529);
+  .brief-status::after,.compact-status::after {
+    content:""; position:absolute; inset:0; z-index:-1; width:auto; height:auto; border:0; border-radius:0; box-shadow:none;
+    background:linear-gradient(90deg,var(--wash) 0%, color-mix(in srgb,var(--wash) 91%,transparent) 32%,transparent 69%);
   }
-  .brief-status.severity-watch, .compact-status.severity-watch { --accent:#ffbb82; background:linear-gradient(112deg,#642909,#913912); }
-  .brief-status.severity-emergency, .compact-status.severity-emergency { --accent:#fff; }
-  .brief-status.severity-unknown, .compact-status.severity-unknown { --accent:#cfdee9; }
-  .brief-status { display:flex; flex-direction:column; justify-content:center; padding:18px; }
-  .brief-status::after { content:none; }
-  .terrain { position:absolute; inset:0 0 0 auto; width:70%; height:100%; fill:none; stroke:var(--accent); opacity:.16; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000); }
-  .brief-heading { align-items:center; gap:14px; }
-  .brief-heading>div { min-width:0; }
-  .brief-heading h2 { color:var(--accent); letter-spacing:-.035em; font-size:clamp(1.55rem,6cqi,2.35rem); line-height:1.1; font-weight:750; overflow-wrap:anywhere; }
-  .brief-heading .eyebrow { font-size:.65rem; letter-spacing:.14em; color:#fff; opacity:.85; }
-  .brief-heading .hero-icon, .compact-title-row .hero-icon { border:none; color:#12202c; background:var(--accent); border-radius:14px; }
-  .brief-action { font-weight:600; line-height:1.4; margin-top:6px; }
-  .brief-summary { font-size:.875rem; line-height:1.45; }
-  .brief-freshness { font-weight:550; margin-top:14px; }
-  .brief-response { display:flex; flex-direction:column; justify-content:center; padding:15px; }
-  .brief-priority { border:none; padding:0; }
-  .brief-priority h3 { font-size:1.1rem; line-height:1.25; margin:6px 0; }
-  .brief-priority-header .eyebrow, .brief-fact span { font-weight:700; font-size:.66rem; }
-  .brief-distance { font-size:.85rem; font-variant-numeric:tabular-nums; }
-  .brief-response .brief-controls { margin-top:12px; padding:0; gap:6px; align-items:center; }
-  .brief-response .brief-controls > :is(.button,.button-link) { padding:8px; font-size:.85rem; font-weight:650; flex:1 1 120px; gap:5px; border-radius:10px; }
-  .brief-controls > .button-link:not(.critical) { background:#1763ac; color:#fff; border-color:transparent; }
-  .brief-alert-options { flex:1 1 100%; border:0; }
+  .severity-unknown::before { filter:grayscale(1); opacity:.5; }
+  .brief-status:is(.severity-watch,.severity-unknown)::before { opacity:.65; }
+  .brief-heading .eyebrow { display:flex; align-items:center; gap:7px; font-size:.72rem; font-weight:690; letter-spacing:.14em; color:var(--accent); margin:0; }
+  .brief-heading .icon { width:19px; height:19px; }
+  .brief-heading h2 { color:white; letter-spacing:-.043em; font-size:clamp(2.15rem,4.7cqi,3.6rem); line-height:1.03; font-weight:700; overflow-wrap:anywhere; margin:10px 0 6px; }
+  .brief-action { color:var(--accent); font-size:1.15rem; font-weight:600; margin:0; }
+  .brief-heading,.brief-summary { max-width:52%; text-wrap:pretty; text-shadow:0 2px 8px #0a121e66; }
+  .brief-summary { margin:10px 0 0; font-size:.93rem; line-height:1.4; max-width:min(48%,485px); }
+  .brief-freshness { font-size:.78rem; font-weight:500; margin-top:16px; color:#e3edf7; }
+  .brief-response { padding:18px 24px; border:1px solid var(--fw-border); border-top:none; border-radius:0 0 21px 21px; display:flex; align-items:center; gap:16px; }
+  .brief-priority { padding:0; border:0; min-width:0; flex:1 1 auto; }
+  .brief-priority-header { flex-wrap:wrap; justify-content:flex-start; }
+  .brief-priority-header .eyebrow { display:inline-flex; align-items:center; gap:5px; font-size:.68rem; font-weight:650; letter-spacing:.1em; }
+  .brief-priority-header .icon { width:15px; height:15px; }
+  .brief-distance { font-size:.84rem; font-variant-numeric:tabular-nums; }
+  .brief-priority h3 { font-size:1.23rem; letter-spacing:-.02em; line-height:1.25; margin:5px 0; }
+  .brief-priority-meta { align-items:center; font-size:.83rem; }
+  .brief-priority .badges { margin:0; }
+  .brief-response .brief-controls { padding:0; margin:0; gap:8px; align-items:center; flex:0 1 auto; justify-content:flex-end; }
+  .brief-response .brief-controls > :is(.button,.button-link) { padding:9px 14px; font-size:.85rem; font-weight:650; flex:0 0 auto; gap:6px; border-radius:12px; }
+  .brief-controls > .button-link:not(.critical) { background:#ffce66; color:#231d12; border-color:transparent; }
+  .brief-controls .icon { width:17px; }
+  .brief-alert-options { flex:0 0 auto; width:auto; border:0; }
+  .brief-alert-options[open] { flex-basis:100%; }
   .brief-alert-options > summary, .map-legend > summary { display:flex; gap:6px; justify-content:flex-start; font-weight:600; font-size:.8rem; min-height:40px; list-style:none; }
   .brief-alert-options .icon, .map-legend .icon { width:16px; height:16px; }
   .brief-alert-options[open] summary .icon:last-child, .map-legend[open] summary .icon, .delivery[open] .drawer-chevron { transform:rotate(180deg); }
-  .brief-facts { border-top:1px solid var(--fw-border); }
-  .brief-fact { padding:14px 16px; min-width:0; }
-  .brief-fact span { display:flex; align-items:center; gap:6px; letter-spacing:.04em; }
-  .brief-fact .icon { width:17px; height:17px; color:var(--fw-muted); }
-  .brief-fact strong { font-size:1.18rem; margin:6px 0 3px; font-weight:720; }
+  .brief-facts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:14px; border:0; }
+  .brief-facts .brief-fact { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto; position:relative; text-align:left; border:1px solid var(--fw-border); background:var(--fw-surface); color:inherit; padding:17px 18px; border-radius:18px; font-weight:500; line-height:1.32; white-space:normal; }
+  button.brief-fact { cursor:pointer; }
+  .brief-facts button.brief-fact:hover, .watch-alerts:hover { background:var(--fw-surface-strong); border-color:var(--fw-muted); }
+  .brief-facts button span::after { content:"›"; font-size:1rem; line-height:1; }
+  .brief-fact span { display:flex; gap:5px; text-transform:none; font-size:.88rem; font-weight:550; letter-spacing:0; }
+  .brief-fact strong { font-size:clamp(1.32rem,2.15cqi,1.68rem); margin:5px 0; font-weight:680; letter-spacing:-.035em; }
   .brief-fact small { font-size:.8rem; }
-  .brief-fact[class*="rating-"] strong::before { content:""; display:inline-block; width:.54em; height:.54em; border-radius:50%; margin-right:.42em; vertical-align:.09em; background:var(--dot,#91a3b2); }
-  .brief-fact.rating-moderate { --dot:#64bad7; }
-  .brief-fact.rating-high { --dot:#efbc19; }
-  .brief-fact.rating-extreme { --dot:#f27e35; }
-  .brief-fact.rating-catastrophic { --dot:#e32b32; }
-  .brief-facts .brief-fact strong, .compact-danger .compact-metric strong { color:var(--primary-text-color,#ecf2f8); }
-  .brief-warning-line { font-weight:600; padding:10px 16px; border-top:1px solid var(--fw-border); }
+  .rating-dial { width:clamp(47px,6.3cqi,74px); max-height:40px; }
+  .rating-moderate { --dot:#66bdd7; }
+  .rating-high { --dot:#ffca46; }
+  .rating-extreme { --dot:#ff9034; }
+  .rating-catastrophic { --dot:#ed3942; }
+  .brief-facts .brief-fact strong { color:var(--primary-text-color,#ecf2f8); }
+  .brief-fact .ban-declared { color:inherit; border-bottom:3px solid #ed993a; }
+  .brief-fact strong { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .brief-fact .rating-dial, .brief-fact strong > .icon { flex-shrink:1; min-width:0; }
+  .brief-fact strong > .icon { width:30px; height:30px; color:var(--fw-muted); }
+  .brief-fact:has(.ban-declared) .icon { color:#e4901a; }
+  .brief-warning-line { font-weight:580; border:1px solid #d9a23659; border-radius:13px; padding:12px 16px; margin-top:12px; align-items:center; }
+  .brief-warning-line { width:100%; text-align:left; color:inherit; }
+  button.brief-warning-line { cursor:pointer; }
   .brief-warning-line .icon { color:currentColor; }
-
+  .brief-warning-line .icon:last-child { margin-left:auto; }
+  .brief-warning-line:hover { background:rgba(240,177,57,.15); }
+  .operations-grid:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
+  .surface .section-heading h2 { font-size:1.14rem; letter-spacing:-.025em; }
+  .incident-list .incident-item { border:0; border-top:1px solid var(--fw-border); border-radius:0; padding:15px 0 2px; background:none; }
+  .incident-item h3 { letter-spacing:-.015em; }
+  .incident-detail-drawer summary { color:inherit; font-size:.84rem; font-weight:580; }
+  .incident-detail-drawer summary::after { content:"+"; font-size:1.1rem; color:var(--fw-muted); }
+  .incident-detail-drawer[open] summary::after { content:"−"; }
+  .app-shell .badge { font-weight:600; }
+  .compact-status:not(.severity-emergency) { background:var(--wash); }
+  .compact-status::before { background-size:max(100%,520px) 100%; background-position:86% center; }
+  .compact-status::after { background:linear-gradient(90deg,var(--wash) 8%,transparent 84%),linear-gradient(0deg,#121e30aa,transparent 60%); }
+  .compact-kicker-row { flex-wrap:wrap; }
+  .compact-title-row { text-shadow:0 1px 4px #000a; }
+  .compact-status:not(.severity-emergency,.severity-advice)::before { opacity:.55; }
+  .compact-status.severity-advice .compact-title-row { max-width:65%; }
+  .compact-status.severity-emergency { --wash:#901820; }
+  .compact-title-row .hero-icon { color:var(--accent); width:24px; height:27px; border:0; background:none; }
+  .compact-title-row .hero-icon .icon { width:22px; }
+  .compact-kicker-row .eyebrow { font-size:.73rem; font-weight:680; }
+  .compact-freshness { font-weight:500; margin-top:8px; text-shadow:0 1px 5px #000; }
+  .compact-priority .eyebrow,.compact-priority .badge { font-weight:630; }
   .delivery { background:var(--fw-surface); border:1px solid var(--fw-border); border-radius:15px; margin:0 0 12px; overflow:hidden; }
   .delivery > summary { display:grid; grid-template-columns:auto 1fr auto auto; gap:12px; list-style:none; align-items:center; padding:12px 16px; min-height:56px; }
   .delivery-icon { display:grid; place-items:center; background:color-mix(in srgb,#50acf6 14%,transparent); width:34px; height:34px; border-radius:11px; }
@@ -1651,37 +1704,82 @@ const STYLES = `
   .compact-status { position:relative; overflow:hidden; }
   .compact-title-row h2 { color:var(--accent); letter-spacing:-.02em; overflow-wrap:anywhere; }
   .compact-title-row p { font-weight:600; }
-  @container (min-width: 810px) {
-    .brief-top { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
-    .brief-status { padding:24px; }
-    .brief-response { padding:18px 22px 12px; }
-    .brief-heading .hero-icon { width:52px; height:52px; }
-    .brief-fact { padding:15px 22px; }
+  @container (max-width: 1000px) {
+    .brief-fact strong > .icon { width:24px; height:24px; }
+    .brief-fact span { font-size:.8rem; }
+    .brief-facts { gap:9px; }
+    .brief-facts .brief-fact { padding:14px; }
+    .brief-response { flex-wrap:wrap; }
+    .brief-response .brief-controls { flex-grow:1; justify-content:flex-start; }
+    .brief-heading,.brief-summary { max-width:60%; }
   }
-  @container (max-width: 809px) {
+  @container (max-width: 849px) {
     .operations-grid { grid-template-columns:minmax(0,1fr); }
     .brief-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .brief-facts .brief-fact:nth-child(2n) { border-right:none; }
-    .brief-fact:nth-child(-n + 2) { border-bottom:1px solid var(--fw-border); }
-    .brief-fact { padding:12px; }
-    .brief-fact span { font-size:.63rem; }
-    .brief-fact strong { font-size:1.05rem; }
-    .brief-heading .hero-icon { width:36px; height:36px; }
+    .brief-status { padding:22px; }
+    .brief-status::before { background-size:max(100%,840px) 100%; background-position:73% center; }
+    .brief-status::after { background:linear-gradient(90deg,var(--wash) 0%, color-mix(in srgb,var(--wash) 82%,transparent) 36%,transparent 85%); }
+    .brief-response { padding:16px; gap:13px; }
+    .brief-priority { flex-basis:100%; }
+    .brief-response .brief-controls>:is(.button,.button-link) { flex:1; }
+    .brief-alert-options > summary { min-height:44px; }
+    .brief-fact:is(.rating-catastrophic,.rating-extreme) .rating-dial { width:35px; }
   }
-  @container (max-width: 520px) {
+  @container (max-width: 590px) {
+    .command-nav { gap:8px; min-height:62px; margin-bottom:10px; }
+    .watch-mark { width:25px; }
+    .command-nav-context strong { font-size:.95rem; }
+    .command-nav-context span { font-size:.75rem; }
+    .watch-tools { gap:4px; }
+    .watch-tools .nav-feed-status { font-size:.72rem; margin-right:5px; }
+    .watch-alerts,.watch-tools .home-exit { background:transparent; border:0; padding:0; min-width:44px; }
+    .watch-alerts span { display:none; }
+    .watch-alerts.attention { background:#ed993a; color:#21180c; }
+    .brief-status { padding:18px; min-height:212px; }
+    .brief-status::before { background-size:max(100%,560px) 170px; background-position:86% top; }
+    .brief-status::after { background:linear-gradient(0deg,var(--wash) calc(100% - 163px),transparent calc(100% - 85px)),linear-gradient(90deg,var(--wash),color-mix(in srgb,var(--wash) 66%,transparent) 36%,transparent 72%); }
+    .brief-heading { max-width:100%; }
+    .brief-heading h2, .brief-heading .brief-action { text-shadow:0 1px 4px #000a; }
+    .brief-status:not(.severity-advice)::before { opacity:.53; }
+    .brief-status.severity-advice .brief-action { max-width:55%; }
+    .brief-heading h2 { font-size:2rem; max-width:88%; }
+    .brief-status:not(.severity-emergency) .brief-heading h2 { max-width:62%; text-wrap:balance; }
+    .brief-status:not(.severity-emergency) .brief-action { max-width:75%; }
+    .brief-heading .eyebrow { font-size:.64rem; letter-spacing:.09em; }
+    .brief-action { font-size:.99rem; }
+    .brief-summary { font-size:.86rem; max-width:none; margin-top:22px; }
+    .brief-freshness { margin-top:10px; }
+    .brief-response { padding:14px; gap:10px; }
+    .brief-priority h3 { font-size:1.1rem; }
+    .brief-priority-header { justify-content:space-between; }
+    .brief-priority-meta { font-size:.76rem; }
+    .brief-alert-options { flex-basis:100%; }
+    .brief-response .brief-controls { gap:4px; }
+    .brief-response .brief-controls>:is(.button,.button-link) { padding-inline:5px; font-size:.82rem; }
+    .brief-facts { margin-top:10px; gap:9px; }
+    .brief-facts .brief-fact { padding:12px; border-radius:15px; }
+    .brief-fact span,.brief-fact small { font-size:.76rem; }
+    .brief-fact strong { font-size:1.16rem; }
+    .brief-fact strong > .icon { width:20px; height:20px; }
+    .brief-fact .rating-dial { width:43px; }
+    .brief-fact:is(.rating-catastrophic,.rating-extreme) .rating-dial { width:30px; }
+    .brief-warning-line { font-size:.8rem; margin-top:10px; padding:9px 11px; }
     .delivery > summary { grid-template-columns:auto 1fr auto; gap:1px 10px; padding:10px 12px; }
     .delivery-icon { grid-row:span 2; }
     .delivery-summary { grid-column:2; font-size:.79rem; }
     .delivery .drawer-chevron { grid-column:3; grid-row:1 / 3; }
-    .brief-status { padding:14px; }
-    .brief-response { padding:12px 14px 6px; }
-    .brief-alert-options > summary { min-height:44px; }
     .compact-kicker-row { flex-wrap:wrap; }
   }
-  @container (max-width: 359px) {
-    .brief-fact span { font-size:.61rem; letter-spacing:0; }
-    .brief-fact .icon { display:none; }
-    .brief-response .brief-controls > :is(.button,.button-link) { font-size:.78rem; padding-inline:4px; }
+  @container (max-width: 365px) {
+    .watch-mark { display:none; }
+    .command-nav { grid-template-columns:minmax(0,1fr) auto; }
+    .command-nav-context strong { font-size:.84rem; }
+    .watch-tools .nav-feed-status { display:none; }
+    .brief-fact strong > .icon { display:none; }
+    .brief-fact span { font-size:.72rem; }
+    .brief-fact .rating-dial { width:34px; }
+    .brief-fact.rating-moderate .rating-dial,.brief-fact.rating-extreme .rating-dial,.brief-fact.rating-catastrophic .rating-dial { display:none; }
+    .brief-response .brief-controls > :is(.button,.button-link) { font-size:.76rem; padding-inline:3px; gap:3px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
@@ -1704,7 +1802,7 @@ const metricWithUnit = (value, unit) => {
 const renderWeatherContext = (day) => {
   if (day.weatherAvailable === false) return "";
   const facts = [
-    ["Conditions", isPresent(day.condition) ? titleCase(day.condition) : null],
+    ["Conditions", isPresent(day.condition) ? String(day.condition).replaceAll("_", " ") : null],
     ["Temperature", metricWithUnit(day.temperatureC, day.temperatureUnit)],
     ["Humidity", metricWithUnit(day.humidityPercent, day.humidityUnit)],
     ["Wind", metricWithUnit(day.windSpeedKmh, day.windSpeedUnit)],
@@ -1719,7 +1817,7 @@ const renderWeatherContext = (day) => {
         ${facts
           .map(
             ([label, value]) =>
-              `<span class="weather-fact"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`,
+              `<span class="weather-fact">${escapeHtml(label)}<strong>${escapeHtml(value)}</strong></span>`,
           )
           .join("")}
       </div>
@@ -1756,7 +1854,7 @@ const renderCompactBomAttribution = () => `
 const renderFireWeatherWarnings = (warnings) => {
   if (!warnings.length) return "";
   return `
-    <div class="weather-warning-list" aria-label="Fire weather warnings">
+    <div class="weather-warning-list" tabindex="-1" aria-label="Fire weather warnings">
       ${warnings
         .map(
           (warning) => `
@@ -1796,10 +1894,11 @@ const renderForecastDay = (label, day) => {
     ? `<p class="small subtle" title="${escapeHtml(formatAbsolute(day.issuedAt))}">Issued ${escapeHtml(formatRelative(day.issuedAt))}</p>`
     : "";
   return `
-    <article class="forecast-card" aria-label="${escapeHtml(label)} fire danger">
-      <div class="forecast-rating ${severityClass(null, day.rating)}">
-        <span class="day-label">${escapeHtml(label)}</span>
-        <span class="rating-label">${escapeHtml(rating)}</span>
+    <article class="forecast-card" tabindex="-1" aria-label="${escapeHtml(label)} fire danger">
+      <div class="forecast-rating rating-${ratingKey(day.rating)}">
+        <div><span class="day-label">${escapeHtml(label)}</span>
+          <span class="rating-label">${escapeHtml(rating)}</span></div>
+        ${ratingDial(day.rating)}
       </div>
       <div class="forecast-details">
         <div class="metric-row"><span>Fire Behaviour Index</span><strong>${escapeHtml(fbi)}</strong></div>
@@ -1811,7 +1910,7 @@ const renderForecastDay = (label, day) => {
   `;
 };
 
-const renderBadges = (incident) => {
+const renderBadges = (incident, hideWarning = false) => {
   const warning = warningKey(incident.warning);
   const warningClass = {
     emergency_warning: "warning-emergency",
@@ -1822,6 +1921,7 @@ const renderBadges = (incident) => {
     `<span class="badge ${warningClass}">${escapeHtml(warningLabel(incident.warning))}</span>`,
     `<span class="badge control">${escapeHtml(controlLabel(incident.control))}</span>`,
   ];
+  if (hideWarning) badges.shift();
   if (incident.withinWarningArea === true) {
     badges.push('<span class="badge meta">Monitored point inside warning area</span>');
   } else if (incident.withinWarningArea === false && incident.areaDistanceKm !== null) {
@@ -2125,7 +2225,7 @@ const renderDelivery = (model) => {
     [scheduled && !outstanding ? "Waiting for quiet hours to end" : "Delivery retries", outstanding || scheduled || "None"],
   ];
   return `
-    <details class="delivery" ${model.deliveryOpen ? "open" : ""} ${problem ? 'data-problem' : ''}>
+    <details class="delivery" ${model.deliveryOpen ? "open" : ""} ${problem ? 'data-problem' : ''} id="delivery-settings">
       <summary><span class="delivery-icon">${icon(problem ? "warning" : "bell")}</span>
         <span class="delivery-title">Notifications</span>
         <span class="delivery-summary" role="status">${escapeHtml(label)}</span>
@@ -2143,32 +2243,53 @@ const renderDelivery = (model) => {
     </details>`;
 };
 
-const renderCommandNav = (model, title) => {
+const renderCommandNav = (model, title, showHealth) => {
   const feedLabel = model.feed.stale ? "Delayed" : model.feed.partial ? "Partial" : "Live";
+  const scheduled = localClock(model.delivery?.forecast_time);
+  const issue = Boolean(model.delivery?.last_error ||
+    (model.delivery?.pending_count || 0) > (model.delivery?.scheduled_count || 0));
   return `
     <nav class="command-nav" aria-label="Command centre navigation">
-      <a class="home-exit" href="/lovelace/default_view" aria-label="Return to Home dashboard">
-        ${icon("home")} <span>Home</span>
-      </a>
-      <div class="command-nav-context">
-        <span>${escapeHtml(title || model.integrationName || "Australian Fire Watch")}</span>
-        <strong>${escapeHtml(model.locationName)}</strong>
+      <div class="watch-mark" aria-hidden="true">
+        <svg viewBox="0 0 36 40"><path fill="#ffaf49" d="M19 0C20 9 7 14 11 22Q5 19 6 13C-5 28 7 40 18 39C35 39 38 19 29 11Q30 17 25 20Q29 9 19 0Z"/><path fill="#ffe8a2" d="M17 39C5 31 21 24 18 14C29 26 12 30 25 25Q28 35 17 39"/></svg>
       </div>
-      <span class="nav-feed-status ${model.feed.stale || model.feed.partial ? "delayed" : ""}" title="${escapeHtml(
-        model.feed.lastSuccessfulUpdate
-          ? `Last update ${formatAbsolute(model.feed.lastSuccessfulUpdate)}`
-          : "Last update time unavailable",
-      )}">${feedLabel}</span>
+      <div class="command-nav-context">
+        <strong>${escapeHtml(title || model.integrationName || "Australian Fire Watch")}</strong>
+        <span>${icon("pin")} ${escapeHtml(model.locationName)}</span>
+      </div>
+      <div class="watch-tools">
+        <span class="nav-feed-status ${model.feed.stale || model.feed.partial ? "delayed" : ""}" title="${escapeHtml(
+          model.feed.lastSuccessfulUpdate ? formatAbsolute(model.feed.lastSuccessfulUpdate) : "Update time unavailable",
+        )}">${feedLabel}</span>
+        ${showHealth ? `<button type="button" data-action="open-notifications" class="watch-alerts ${issue ? "attention" : ""}" aria-label="Notification settings${issue ? ", delivery problem" : ""}" title="Notifications">${icon("bell")}${issue ? "<span>Check alerts</span>" : scheduled && scheduled !== "12:00 am" ? "<span>" + scheduled + "</span>" : ""}</button>` : ""}
+        <a class="home-exit" href="/lovelace/default_view" aria-label="Return to Home dashboard" title="Home">${icon("home")}</a>
+      </div>
     </nav>
   `;
 };
 
-const terrain = `<svg class="terrain" aria-hidden="true" viewBox="0 0 340 220" preserveAspectRatio="xMaxYMid slice">
-          ${Array.from({length: 20}, (_, i) => `<path transform="translate(${i * 7},${i * 4})" d="M-22 243C12 133 110 211 118 119S205 88 233 17S285-64 370-78"/>`).join("")}
-        </svg>`;
+// Categorical pointer only. Neither the FBI nor missing values are interpolated.
+const ratingDial = (rating) => {
+  const index = ["moderate", "high", "extreme", "catastrophic"].indexOf(ratingKey(rating));
+  if (index < 0) return "";
+  return `<svg class="rating-dial" viewBox="0 0 84 50" aria-hidden="true">
+    ${[0,1,2,3].map(i => `<path d="M6 43A36 36 0 0 1 15.79 18.32" transform="rotate(${i*45} 42 43)" stroke="${i === index ? "var(--dot)" : "currentColor"}" opacity="${i === index ? 1 : .2}" stroke-width="9" fill="none"/>`).join("")}
+    <path transform="rotate(${index*45-67.5} 42 43)" d="M38 43L42 15L46 43Z" fill="currentColor"/>
+    <circle cx="42" cy="43" r="5" fill="currentColor"/>
+  </svg>`;
+};
 
-const renderCommandBrief = (model, busy) => {
-  const hero = deriveHero(model);
+const fact = (label, value, note, visual, target, rating = "") => {
+  const tag = target ? "button" : "div";
+  return `<${tag} class="brief-fact ${rating ? "rating-" + ratingKey(rating) : ""}"
+    ${target ? 'type="button" data-action="open-' + target + '"' : ""}>
+    <span>${label}</span>
+    <strong>${value}${visual}</strong>
+    <small>${escapeHtml(note)}</small>
+  </${tag}>`;
+};
+
+const renderFacts = (model, display = {}) => {
   const todayRating = ratingLabel(model.today.rating);
   const tomorrowRating = ratingLabel(model.tomorrow.rating);
   const todayFbi =
@@ -2177,10 +2298,10 @@ const renderCommandBrief = (model, busy) => {
       : "FBI not supplied";
   const todayBan =
     model.today.totalFireBan === true
-      ? '<strong class="ban-declared">Declared</strong>'
+      ? '<b class="ban-declared">Declared</b>'
       : model.today.totalFireBan === false
-        ? "<strong>Not declared</strong>"
-        : "<strong>Unknown</strong>";
+        ? "Not declared"
+        : "Unknown";
   const tomorrowBan =
     model.tomorrow.totalFireBan === true
       ? "Total Fire Ban"
@@ -2197,6 +2318,21 @@ const renderCommandBrief = (model, busy) => {
     : model.feed.stale
       ? "List may be incomplete"
       : "None shown in radius";
+  return `<div class="brief-facts" aria-label="Fire conditions at a glance">
+        ${fact("Fire danger today", escapeHtml(todayRating), todayFbi,
+          ratingDial(model.today.rating), display.showDanger && "forecast", model.today.rating)}
+        ${fact("Tomorrow", escapeHtml(tomorrowRating), tomorrowBan,
+          ratingDial(model.tomorrow.rating), display.showDanger && "tomorrow", model.tomorrow.rating)}
+        ${fact("Total fire ban", todayBan, model.today.totalFireBan === true ? "Restrictions apply today" :
+          model.today.totalFireBan === false ? "Today" : "Check official sources",
+          icon("ban"), display.showDanger && "forecast")}
+        ${fact("Incidents in radius", model.feed.stale && !model.incidentCount ? "Unknown" : escapeHtml(model.incidentCount), incidentSubline,
+          icon("map"), display.showIncidents && "incidents")}
+      </div>`;
+};
+
+const renderCommandBrief = (model, busy, display) => {
+  const hero = deriveHero(model);
   const updateText = model.feed.lastSuccessfulUpdate
     ? `Updated ${formatRelative(model.feed.lastSuccessfulUpdate)}`
     : "Update time unavailable";
@@ -2211,13 +2347,16 @@ const renderCommandBrief = (model, busy) => {
     priority = `
       <article class="brief-priority ${severityClass(incident.warning)}" aria-labelledby="brief-priority-heading">
         <div class="brief-priority-header">
-          <span class="eyebrow">Priority incident</span>
-          <span class="brief-distance">${escapeHtml(formatDistance(incident.distanceKm))}</span>
+          <span class="eyebrow">${icon("pin")} Priority incident</span>
+          <span class="brief-distance">${escapeHtml(incident.direction && isPresent(incident.distanceKm)
+            ? formatDistance(incident.distanceKm).replace(/ away$/, "") + " " + incident.direction
+            : formatDistance(incident.distanceKm))}</span>
         </div>
         <h3 id="brief-priority-heading">${escapeHtml(incident.title)}</h3>
-        ${renderBadges(incident)}
         <div class="brief-priority-meta">
-          <span>${escapeHtml(incident.type)} · ${escapeHtml(updated)}</span>
+          <span>${escapeHtml(incident.type)}</span>
+          ${renderBadges(incident, hero.hasOfficialWarning && warningKey(incident.warning) === warningKey(model.officialWarning))}
+          <span>${escapeHtml(updated)}</span>
         </div>
         ${renderIncidentCameras(incident)}
       </article>
@@ -2225,12 +2364,9 @@ const renderCommandBrief = (model, busy) => {
   } else {
     priority = `
       <div class="brief-priority brief-empty" aria-label="Incident summary">
-        <strong>No current incidents are shown in your configured radius.</strong>
-        <p>${
-          model.feed.stale
-            ? "Live data is delayed; check the official source before relying on this list."
-            : "Conditions can change quickly; keep official alerts enabled."
-        }</p>
+        <strong>${model.feed.stale ? "Incident list may be incomplete" : model.incidentCount
+          ? "Check current incidents below" : "No incidents listed in your monitoring radius"}</strong>
+        <p>${model.feed.stale ? "Check the official source for the latest information." : "Keep official alerts enabled."}</p>
       </div>
     `;
   }
@@ -2239,16 +2375,10 @@ const renderCommandBrief = (model, busy) => {
     <section class="command-brief" aria-labelledby="fire-watch-status">
       <div class="brief-top">
       <div class="brief-status ${hero.severity}">
-        ${terrain}
         <div class="brief-heading">
-          <span class="hero-icon">${icon(
-            hero.severity === "severity-emergency" ? "warning" : "fire",
-          )}</span>
-          <div>
-            <span class="eyebrow">${hero.hasOfficialWarning ? "Official warning" : "Location update"}</span>
-            <h2 id="fire-watch-status">${escapeHtml(hero.title)}</h2>
-            <p class="brief-action">${escapeHtml(hero.action)}</p>
-          </div>
+          <span class="eyebrow">${icon(hero.hasOfficialWarning || model.feed.stale ? "warning" : "radio")} ${hero.hasOfficialWarning ? "Official warning" : "Location update"}</span>
+          <h2 id="fire-watch-status">${escapeHtml(hero.title)}</h2>
+          <p class="brief-action">${escapeHtml(hero.action)}</p>
         </div>
         <p class="brief-summary">${escapeHtml(hero.summary)}</p>
         <span class="brief-freshness" title="${escapeHtml(
@@ -2263,34 +2393,13 @@ const renderCommandBrief = (model, busy) => {
         ${renderHeroControls(model, hero, busy)}
       </div>
       </div>
-      <div class="brief-facts" aria-label="Fire conditions at a glance">
-        <div class="brief-fact rating-${ratingKey(model.today.rating)}">
-          <span>${icon("sun")} Fire danger today</span>
-          <strong>${escapeHtml(todayRating)}</strong>
-          <small>${escapeHtml(todayFbi)}</small>
-        </div>
-        <div class="brief-fact">
-          <span>${icon("ban")} Total Fire Ban</span>
-          ${todayBan}
-          <small>${model.today.totalFireBan === true ? "Restrictions apply today" : model.today.totalFireBan === false ? "Today" : "Check official sources"}</small>
-        </div>
-        <div class="brief-fact rating-${ratingKey(model.tomorrow.rating)}">
-          <span>${icon("calendar")} Tomorrow</span>
-          <strong>${escapeHtml(tomorrowRating)}</strong>
-          <small>${escapeHtml(tomorrowBan)}</small>
-        </div>
-        <div class="brief-fact">
-          <span>${icon("pin")} Incidents in radius</span>
-          <strong>${model.incidentCount}</strong>
-          <small>${escapeHtml(incidentSubline)}</small>
-        </div>
-      </div>
+      ${renderFacts(model, display)}
 
       ${
         weatherWarning
-          ? `<div class="brief-warning-line">${icon("warning")}<span>${escapeHtml(
+          ? `<${display.showDanger ? 'button type="button" data-action="open-weather"' : "div"} class="brief-warning-line">${icon("warning")}<span>${escapeHtml(
               weatherWarning.title || "BOM fire weather warning issued",
-            )}</span></div>`
+            )}</span>${display.showDanger ? icon("chevron") : ""}</${display.showDanger ? "button" : "div"}>`
           : ""
       }
     </section>
@@ -2299,30 +2408,6 @@ const renderCommandBrief = (model, busy) => {
 
 const renderCompact = (model, title, showMap = false) => {
   const hero = deriveHero(model);
-  const rating = ratingLabel(model.today.rating);
-  const fbi =
-    !isPresent(model.today.fbi) || isUnavailable(model.today.fbi)
-      ? "Not supplied"
-      : model.today.fbi;
-  const fireBan =
-    model.today.totalFireBan === true
-      ? '<strong class="ban-declared">Declared</strong>'
-      : model.today.totalFireBan === false
-        ? "Not declared"
-        : "Unavailable";
-  const tomorrowRating = ratingLabel(model.tomorrow.rating);
-  const tomorrowBan =
-    model.tomorrow.totalFireBan === true
-      ? "Total Fire Ban"
-      : model.tomorrow.totalFireBan === false
-        ? "No ban declared"
-        : "Ban status unavailable";
-  const nearestIncident = model.incidents[0];
-  const nearestSummary = nearestIncident
-    ? formatDistance(nearestIncident.distanceKm)
-    : model.feed.stale
-      ? "List may be incomplete"
-      : "None shown in radius";
   const updateText = model.feed.lastSuccessfulUpdate
     ? formatRelative(model.feed.lastSuccessfulUpdate)
     : "time unavailable";
@@ -2339,7 +2424,7 @@ const renderCompact = (model, title, showMap = false) => {
     priority = `
       <section class="compact-priority" aria-labelledby="compact-priority-heading">
         <span class="eyebrow">Highest priority incident</span>
-        ${renderBadges(incident)}
+        ${renderBadges(incident, hero.hasOfficialWarning && warningKey(incident.warning) === warningKey(model.officialWarning))}
         <h3 id="compact-priority-heading">${escapeHtml(incident.title)}</h3>
         <p>${escapeHtml(incident.type)}</p>
         <div class="compact-priority-meta">
@@ -2371,46 +2456,24 @@ const renderCompact = (model, title, showMap = false) => {
     <main class="compact-shell">
       <article class="compact-card" aria-labelledby="compact-status-heading">
         <header class="compact-status ${hero.severity}">
-          ${terrain}
           <div class="compact-kicker-row">
             <span class="eyebrow">${escapeHtml(title || model.integrationName || "Australian Fire Watch")}</span>
-            <span class="compact-freshness" title="${escapeHtml(
-              formatAbsolute(model.feed.lastSuccessfulUpdate),
-            )}">${freshness}</span>
           </div>
           <div class="compact-title-row">
             <span class="hero-icon">${icon(
-              hero.severity === "severity-emergency" ? "warning" : "fire",
+              hero.hasOfficialWarning || model.feed.stale ? "warning" : "fire",
             )}</span>
             <div>
               <h2 id="compact-status-heading">${escapeHtml(hero.title)}</h2>
               <p>${escapeHtml(hero.action)}</p>
             </div>
           </div>
+          <span class="compact-freshness" title="${escapeHtml(
+              formatAbsolute(model.feed.lastSuccessfulUpdate),
+            )}">${freshness}</span>
         </header>
 
-        <section class="compact-danger" aria-label="Today’s fire danger">
-          <div class="compact-metric rating-${ratingKey(model.today.rating)}">
-            <span>Today</span>
-            <strong>${escapeHtml(rating)}</strong>
-            <small>FBI ${escapeHtml(fbi)}</small>
-          </div>
-          <div class="compact-metric">
-            <span>Total Fire Ban today</span>
-            ${fireBan}
-            <small>${model.today.totalFireBan === true ? "Restrictions apply today" : model.today.totalFireBan === false ? "Today" : "Check official sources"}</small>
-          </div>
-          <div class="compact-metric rating-${ratingKey(model.tomorrow.rating)}">
-            <span>Tomorrow</span>
-            <strong>${escapeHtml(tomorrowRating)}</strong>
-            <small>${escapeHtml(tomorrowBan)}</small>
-          </div>
-          <div class="compact-metric">
-            <span>Incidents in radius</span>
-            <strong>${model.incidentCount}</strong>
-            <small>${escapeHtml(nearestSummary)}</small>
-          </div>
-        </section>
+        ${renderFacts(model)}
 
         ${priority}
         ${renderDelivery(model)}
@@ -2471,8 +2534,9 @@ const renderDangerDetails = (model) => {
     model.tomorrow.rating,
   )}`;
   return `
-    <details class="info-drawer">
+    <details class="info-drawer" id="district-forecast">
       <summary>
+        ${icon("sun")}
         <span class="drawer-title"><strong>Forecast &amp; fire weather</strong><small>${escapeHtml(
           preview,
         )}</small></span>
@@ -2526,8 +2590,9 @@ const renderReadiness = (model) => {
     })
     .join("");
   return `
-    <details class="info-drawer">
+    <details class="info-drawer" id="readiness">
       <summary>
+        ${icon("shield")}
         <span class="drawer-title"><strong>Household readiness</strong><small>${completeCount} of ${readiness.length} checked</small></span>
         <span class="drawer-chevron">${icon("chevron")}</span>
       </summary>
@@ -2563,7 +2628,7 @@ const renderIncidentList = (model, showAll) => {
     ? `<button class="button" type="button" data-action="show-all-incidents">Show all ${model.incidents.length} incidents</button>`
     : "";
   return `
-    <section class="surface" aria-labelledby="incidents-heading">
+    <section class="surface" aria-labelledby="incidents-heading" tabindex="-1" id="incident-list">
       <div class="section-heading">
         <h2 id="incidents-heading">Current incidents</h2>
         <span class="badge meta">${model.incidentCount}</span>
@@ -2583,8 +2648,9 @@ const renderPlannedBurns = (model) => {
     model.plannedBurnCount - model.plannedBurns.length,
   );
   return `
-    <details class="info-drawer">
+    <details class="info-drawer" id="planned-activity">
       <summary>
+        ${icon("calendar")}
         <span class="drawer-title"><strong>Planned activity &amp; burn-offs</strong><small>${model.plannedBurnCount} reported in range</small></span>
         <span class="drawer-chevron">${icon("chevron")}</span>
       </summary>
@@ -2673,8 +2739,9 @@ const renderHealth = (model, busy) => {
           ? "Configured"
           : "Status not supplied";
   return `
-    <details class="info-drawer">
+    <details class="info-drawer" id="source-health">
       <summary>
+        ${icon("radio")}
         <span class="drawer-title"><strong>Sources, alerts &amp; data health</strong><small>${escapeHtml(
           status,
         )} · ${escapeHtml(alertAssignment)}</small></span>
@@ -2911,6 +2978,13 @@ class AustralianFireWatchBase extends HTMLElement {
     if (!this.isConnected && !force) return;
     const model = suppliedModel || normalizeModel(this._hass, this._config);
     model.deliveryOpen = this.shadowRoot.querySelector(".delivery")?.open;
+    const opened = Array.from(this.shadowRoot.querySelectorAll(".info-drawer[open]"), item => item.id);
+    const restoreDetails = () => {
+      for (const id of opened) {
+        const drawer = id && this.shadowRoot.getElementById(id);
+        if (drawer) drawer.open = true;
+      }
+    };
     const display = resolveDisplayOptions(this._config);
     const compact = display.compact;
     const token = ++this._renderToken;
@@ -2977,9 +3051,9 @@ class AustralianFireWatchBase extends HTMLElement {
         <h1 class="visually-hidden">${escapeHtml(
           this._config.title || "Australian Fire Watch command centre",
         )}</h1>
-        ${renderCommandNav(model, this._config.title)}
+        ${renderCommandNav(model, this._config.title, display.showHealth)}
         ${notice}
-        ${display.showSummary ? renderCommandBrief(model, this._busy) : ""}
+        ${display.showSummary ? renderCommandBrief(model, this._busy, display) : ""}
           ${display.showHealth ? renderDelivery(model) : ""}
         ${display.showMap || display.showIncidents ? `<div class="operations-grid">
           ${display.showMap ? renderMap(model) : ""}
@@ -2995,6 +3069,7 @@ class AustralianFireWatchBase extends HTMLElement {
       </main>
     `;
 
+    restoreDetails();
     if (display.showMap) this._mountIncidentMap(model, token);
   }
 
@@ -3065,6 +3140,22 @@ class AustralianFireWatchBase extends HTMLElement {
     const target = event.target.closest?.("[data-action]");
     if (!target || !this.shadowRoot.contains(target)) return;
     const action = target.dataset.action;
+
+    const destination = {
+      "open-forecast": "district-forecast", "open-incidents": "incident-list",
+      "open-notifications": "delivery-settings", "open-weather": "district-forecast",
+      "open-tomorrow": "district-forecast",
+    }[action];
+    if (destination) {
+      const panel = this.shadowRoot.getElementById(destination);
+      if (!panel) return;
+      if (panel.tagName === "DETAILS") panel.open = true;
+      const detail = action === "open-weather" ? panel.querySelector(".weather-warning-list")
+        : action === "open-tomorrow" ? panel.querySelector(".forecast-card:last-child") : null;
+      (detail || panel.querySelector(":scope > summary") || panel).focus({ preventScroll: true });
+      (detail || panel).scrollIntoView({ block: "start" });
+      return;
+    }
 
     if (action === "show-all-incidents") {
       this._showAllIncidents = true;

@@ -123,14 +123,25 @@ the entire Status sensor or a private dashboard screenshot.
 ## Dashboard and card
 
 The integration registers `/australian-fire-watch` as its sidebar dashboard.
-The full view places the official warning and priority incident side by side
-on wide screens and stacks them on phones. Check the four figures below for
-today's danger, the ban status, tomorrow's outlook and incidents in range.
+The full view leads with the official warning, recommended action and feed
+age. The priority incident below shows its distance and control status.
+The landscape is decorative. It stays on your device and does not represent
+local terrain, weather or fire activity.
 
-Expand **Notifications** for pending forecast dates, local reminder time,
-quiet hours, direct recipients and the last request Home Assistant accepted.
-The settings link opens the integration page. Select the relevant location
-if you monitor several zones.
+| Select | What opens |
+| --- | --- |
+| Fire danger today or Total fire ban | District forecast and restrictions |
+| Tomorrow | The next day’s [forecast and weather](docs/images/forecast-comparison.png) |
+| Incidents in radius | The incident list, nearest first |
+| Fire weather warning | Warning details and the official article link |
+| Bell or Notifications | Pending forecast dates, quiet hours, direct recipients and the last request Home Assistant accepted |
+
+The gauges show the published danger category. When a rating is missing or
+listed as **No Rating**, the text stays visible and the needle is omitted.
+Shortcuts appear when the corresponding section is enabled. Forecast and
+notification panels stay open across data refreshes. The notification settings
+link opens the integration page. Select the relevant location if you monitor
+several zones.
 
 Use this YAML to add the full card to another dashboard.
 

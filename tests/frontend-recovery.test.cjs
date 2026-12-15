@@ -37,7 +37,7 @@ function environment() {
   });
   function load() {
     vm.runInContext(`(() => { ${source}\nglobalThis.recover = recoverFailedFireWatchCards;
-      globalThis.cameraHelpers = { renderDelivery, localClock, extraMapMarkers, normalizeModel, deriveHero, renderBadges, renderHealth, resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
+      globalThis.cameraHelpers = { ratingDial, renderFacts, renderCommandNav, renderCommandBrief, renderForecastDay, renderDelivery, localClock, extraMapMarkers, normalizeModel, deriveHero, renderBadges, renderHealth, resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
   }
   load();
   return { context, document, intervals, listeners, load,
@@ -294,4 +294,60 @@ test('forecast reminders show local time and distinguish waiting from failure', 
   assert.match(draw(), /Forecasts sent immediately/);
   delete delivery.forecast_time;
   assert.doesNotMatch(draw(), /Morning reminders|Forecast pending/);
+});
+
+test('fire danger dials use the published category and never infer missing ratings', () => {
+  const { ratingDial, renderForecastDay } = environment().context.cameraHelpers;
+  const pointers = new Set();
+  for (const rating of ['Moderate','High','Extreme','Catastrophic']) {
+    const svg = ratingDial(rating);
+    assert.match(svg, /aria-hidden="true"/);
+    assert.equal((svg.match(/stroke="var\(--dot\)"/g) || []).length, 1);
+    pointers.add(svg.match(/<path transform="rotate\(([-.\d]+)/)[1]);
+    assert.match(renderForecastDay('Today', {rating}), new RegExp('>' + rating + '<'));
+  }
+  assert.equal(pointers.size, 4);
+  for (const rating of [undefined, null, 'unavailable', 'Unknown', 'No Rating']) {
+    assert.equal(ratingDial(rating), '');
+    assert.doesNotMatch(renderForecastDay('Today', {rating, fbi: 99}), /rating-dial/);
+  }
+});
+
+test('dashboard shortcuts only target sections present in this card', () => {
+  const { renderFacts, renderCommandNav } = environment().context.cameraHelpers;
+  const model = {
+    today:{rating:'High',totalFireBan:false}, tomorrow:{rating:'Unknown'},
+    delivery:{forecast_time:'09:00:00'}, feed:{stale:true}, incidents:[],
+    incidentCount:0, locationName:'<script>', integrationName:'Fire Watch',
+  };
+  assert.doesNotMatch(renderFacts(model), /data-action/);
+  assert.doesNotMatch(renderCommandNav(model, '', false), /open-notifications|<script>/);
+  const nav = renderCommandNav(model, '', true);
+  assert.match(nav, /open-notifications/);
+  assert.match(nav, /9:00 am/);
+  assert.match(nav, /Delayed/);
+  const html = renderFacts(model, {showDanger:true, showIncidents:true});
+  assert.match(html, /open-forecast/);
+  assert.match(html, /open-tomorrow/);
+  assert.match(html, /open-incidents/);
+  assert.match(html, /List may be incomplete/);
+  assert.doesNotMatch(html, /<strong>0</);
+  assert.equal((html.match(/rating-dial/g) || []).length, 1);
+});
+
+test('the warning stays legible without art and emergency controls never offer snooze', () => {
+  const { normalizeModel, renderCommandBrief } = environment().context.cameraHelpers;
+  const entity = 'sensor.fixture';
+  const attributes = {
+    official_warning_level:'Emergency Warning',
+    incidents:[{id:'fire', title:'Example Hill', warning_level:'Emergency Warning'}],
+    feed:{status:'fresh', age_seconds:0, last_successful_update:new Date(10000).toISOString()},
+  };
+  const model = normalizeModel({states:{[entity]:{state:'emergency_warning',attributes}}}, {entity});
+  const html = renderCommandBrief(model, false, {showDanger:true});
+  assert.match(html, /brief-status severity-emergency/);
+  assert.match(html, /Emergency Warning/);
+  assert.match(html, /Example Hill/);
+  assert.match(html, /data-action="acknowledge"/);
+  assert.doesNotMatch(html, /data-action="snooze"/);
 });
