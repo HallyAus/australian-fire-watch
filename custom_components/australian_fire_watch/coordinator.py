@@ -34,6 +34,7 @@ from .const import (
     CAP_URL,
     CONF_ADVICE_RADIUS,
     CONF_DISTRICT,
+    CONF_QLD_LOOKUP,
     CONF_SA_DISTRICT,
     SA_DANGER_URL,
     CONF_EMERGENCY_RADIUS,
@@ -112,6 +113,13 @@ from .parsers import (
 )
 from .regional_parsers import PARSER_NAMES, fire_incidents_only
 from .sa_danger import parse_sa_danger, sa_danger_days
+from .qld_arcgis import QldArcGISProvider, empty_qld
+from .qld_parsers import (
+    danger_from_forecast,
+    danger_with_local_fire_ban,
+    merge_qld_feed_health,
+    retain_qld_today_rating,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -155,7 +163,9 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             always_update=False,
         )
         self.entry = entry
-        self.api = OfficialFeedClient(aiohttp_client.async_get_clientsession(hass))
+        session = aiohttp_client.async_get_clientsession(hass)
+        self.api = OfficialFeedClient(session)
+        self.qld_provider = QldArcGISProvider(session)
         self._store = Store[dict[str, Any]](
             hass, 1, f"{DOMAIN}.{entry.entry_id}.lifecycle"
         )
@@ -173,6 +183,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._incidents: tuple[Incident, ...] = ()
         self._planned: tuple[Incident, ...] = ()
         self._danger: dict[str, Any] = _unknown_danger()
+        self._qld: dict[str, Any] = empty_qld()
+        self._qld_daily_rating_cache: dict[str, str] | None = None
         self._warnings: list[dict[str, Any]] = []
         self._feed: dict[str, Any] = _empty_feed()
         self._current_monitored: tuple[Incident, ...] = ()
@@ -234,6 +246,10 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._danger_baseline_complete = bool(
             saved.get("danger_baseline_complete", False)
         )
+        cached = saved.get("qld_daily_rating_cache")
+        self._qld_daily_rating_cache = (
+            dict(cached) if isinstance(cached, Mapping) else None
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         async with self._transaction_lock:
@@ -264,7 +280,37 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._set_display_incidents(monitored)
                 self._current_monitored = tuple(sort_incidents(current_monitored))
                 self._feed = self._compose_combined_feed(results)
-
+                selected_codes = {result.profile.code for result in results}
+                qld_enabled = "QLD" in selected_codes and self.config.get(CONF_QLD_LOOKUP) is True
+                if qld_enabled:
+                    try:
+                        latitude, longitude = self._home_coordinates()
+                        self._qld = await self.qld_provider.async_fetch(
+                            latitude, longitude
+                        )
+                    except Exception as exc:
+                        # QLD danger/ban enrichment is independent of the
+                        # official incident feeds. Unexpected provider errors
+                        # must not discard otherwise valid incident updates.
+                        # Cancellation still propagates (CancelledError is a
+                        # BaseException) so HA can stop an interrupted update.
+                        _LOGGER.warning("QLD fire danger/ban fetch failed: %s", type(exc).__name__)
+                        self._qld = empty_qld()
+                        for source_name in ("forecast", "local_fire_ban"):
+                            self._qld[source_name]["error"] = "provider_exception"
+                    # Retain a same-day rating even after QFD advances Day1
+                    # to tomorrow. Never mask source failures with cache data.
+                    (
+                        self._qld["forecast"],
+                        self._qld_daily_rating_cache,
+                    ) = retain_qld_today_rating(
+                        self._qld["forecast"],
+                        self._qld_daily_rating_cache,
+                        now=dt_util.utcnow(),
+                    )
+                else:
+                    self._qld = empty_qld()
+                    self._qld_daily_rating_cache = None
                 nsw = next(
                     (result for result in results if result.profile.code == "NSW"),
                     None,
@@ -272,18 +318,24 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 district_source = nsw or next(
                     (result for result in results if result.danger is not None), None
                 )
-                if district_source is not None and district_source.danger is not None:
+                self._warnings = list(district_source.warnings) if district_source else []
+                covered = self._qld["forecast"].get("covered")
+                ban_matched = self._qld["local_fire_ban"].get("health") == "fresh"
+                if qld_enabled and (covered is True or ban_matched):
+                    self._danger = danger_with_local_fire_ban(
+                        danger_from_forecast(self._qld["forecast"]),
+                        self._qld["local_fire_ban"],
+                    )
+                elif district_source and district_source.danger is not None and (
+                    not qld_enabled or covered is False
+                ):
                     self._danger = district_source.danger
-                    self._warnings = list(district_source.warnings)
                 else:
                     self._danger = _unknown_danger()
-                    self._danger["district"] = (
-                        "Not available for selected jurisdictions"
-                    )
-                    self._danger["source_note"] = (
-                        "Use the official state or territory fire-danger source."
-                    )
-                    self._warnings = []
+                if qld_enabled and not (
+                    covered is False and selected_codes - {"QLD"} and not ban_matched
+                ):
+                    self._feed = merge_qld_feed_health(self._feed, self._qld)
 
                 events = await self._async_track_lifecycle(
                     current_monitored,
@@ -291,11 +343,11 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     any(result.snapshot_current for result in results),
                     self._feed["assessment_complete"],
                 )
-                if nsw is None:
+                if nsw is None or self._danger is not nsw.danger:
                     self._morning_pending.clear()
                 danger_events = (
                     await self._async_track_danger_lifecycle(nsw.danger_current)
-                    if nsw is not None
+                    if nsw is not None and self._danger is nsw.danger
                     else []
                 )
                 self.last_events = tuple(events)
@@ -883,6 +935,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "recommended_action": recommended,
             "official_warning_level": warning_level,
             "danger": self._danger,
+            "qld": self._qld if self.config.get(CONF_QLD_LOOKUP) else None,
             "incidents": incident_dicts,
             "planned_burns": planned_dicts,
             "camera_network": {
@@ -1174,6 +1227,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "records": self._records,
                 "danger_records": self._danger_records,
                 "morning_pending": self._morning_pending,
+                "qld_daily_rating_cache": self._qld_daily_rating_cache,
                 "acknowledged": self._acknowledged,
                 "snoozed": self._snoozed,
                 "notification_outbox": self._outbox.export(),

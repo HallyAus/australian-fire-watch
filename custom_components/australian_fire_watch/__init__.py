@@ -65,6 +65,7 @@ from .const import (
     DEFAULT_ZONE,
     DOMAIN,
     FIRE_DANGER_DISTRICTS,
+    CONF_QLD_LOOKUP,
     CONF_SA_DISTRICT,
     SA_DISTRICTS,
     FRONTEND_URL_PATH,
@@ -140,6 +141,7 @@ YAML_ENTRY_SCHEMA = vol.Schema(
         vol.Optional(CONF_DISTRICT, default=DEFAULT_DISTRICT): vol.Any(
             "", vol.In(FIRE_DANGER_DISTRICTS)
         ),
+        vol.Optional(CONF_QLD_LOOKUP): cv.boolean,
         vol.Optional(CONF_SA_DISTRICT): vol.In(SA_DISTRICTS),
         vol.Optional(CONF_WEATHER_ENTITY): cv.entity_id,
         vol.Optional(CONF_READINESS_ENTITIES, default=[]): _readiness_list,

@@ -25,6 +25,7 @@ CONF_JURISDICTION = "jurisdiction"
 CONF_JURISDICTIONS = "jurisdictions"
 CONF_ZONE = "zone"
 CONF_DISTRICT = "fire_danger_district"
+CONF_QLD_LOOKUP = "qld_location_lookup"
 CONF_SA_DISTRICT = "sa_fire_danger_district"
 SA_DANGER_URL = "https://data.eso.sa.gov.au/prod/cfs/criimson/fireDangerRating.xml"
 SA_DISTRICTS = (

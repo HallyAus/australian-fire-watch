@@ -49,6 +49,7 @@ from .const import (
     DEFAULT_ZONE,
     DOMAIN,
     FIRE_DANGER_DISTRICTS,
+    CONF_QLD_LOOKUP,
     CONF_SA_DISTRICT,
     SA_DISTRICTS,
     config_entry_unique_id,
@@ -113,6 +114,9 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
+        vol.Required(
+            CONF_QLD_LOOKUP, default=defaults.get(CONF_QLD_LOOKUP, False)
+        ): selector.BooleanSelector(),
         vol.Optional(
             CONF_WEATHER_ENTITY,
             description={"suggested_value": defaults.get(CONF_WEATHER_ENTITY)},
@@ -220,6 +224,8 @@ def _prepare(data: dict[str, Any]) -> dict[str, Any]:
     result = dict(data)
     result[CONF_JURISDICTIONS] = list(jurisdiction_codes(result))
     result.pop(CONF_JURISDICTION, None)
+    if "QLD" not in result[CONF_JURISDICTIONS]:
+        result[CONF_QLD_LOOKUP] = False
     if "NSW" not in result[CONF_JURISDICTIONS]:
         result[CONF_DISTRICT] = ""
     if "SA" not in result[CONF_JURISDICTIONS] or "NSW" in result[CONF_JURISDICTIONS]:

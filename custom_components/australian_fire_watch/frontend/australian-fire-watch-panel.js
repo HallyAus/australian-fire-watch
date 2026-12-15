@@ -748,6 +748,8 @@ const normalizeModel = (hass, config = {}) => {
     ),
     state: stateStatus,
     dangerDistrict: danger.district,
+    qldForecast: Object.hasOwn(danger.today || {}, "total_fire_ban_available"),
+    qldCouncil: danger.today?.fire_ban_lga,
     saForecast: Boolean(danger.today?.rating_source === "SA CFS" || danger.tomorrow?.rating_source === "SA CFS"),
     integrationName: firstPresent(
       attributes.integration_name,
@@ -1881,7 +1883,7 @@ const renderFireWeatherWarnings = (warnings) => {
   `;
 };
 
-const renderForecastDay = (label, day) => {
+const renderForecastDay = (label, day, model) => {
   const rating = ratingLabel(day.rating);
   const fbi = !isPresent(day.fbi) || isUnavailable(day.fbi) ? "Not supplied" : day.fbi;
   const fireBan =
@@ -1902,7 +1904,8 @@ const renderForecastDay = (label, day) => {
       </div>
       <div class="forecast-details">
         <div class="metric-row"><span>Fire Behaviour Index</span><strong>${escapeHtml(fbi)}</strong></div>
-        <div class="metric-row"><span>Total Fire Ban</span>${fireBan}</div>
+        ${model.qldForecast && label === "Tomorrow" ? "" : '<div class="metric-row"><span>' + (model.qldForecast ? "Local fire ban" : "Total Fire Ban") + '</span>' + fireBan + '</div>'}
+        ${model.qldForecast && label === "Today" ? '<p class="small subtle">' + escapeHtml(model.qldCouncil || "Queensland") + ' · <a href="https://www.fire.qld.gov.au/safety-education/using-fire-outdoors/fire-bans-and-restrictions" target="_blank" rel="noopener noreferrer">Check QFD restrictions</a></p>' : ""}
         ${renderWeatherContext(day)}
         ${issued}
       </div>
@@ -2323,7 +2326,7 @@ const renderFacts = (model, display = {}) => {
           ratingDial(model.today.rating), display.showDanger && "forecast", model.today.rating)}
         ${fact("Tomorrow", escapeHtml(tomorrowRating), tomorrowBan,
           ratingDial(model.tomorrow.rating), display.showDanger && "tomorrow", model.tomorrow.rating)}
-        ${fact("Total fire ban", todayBan, model.today.totalFireBan === true ? "Restrictions apply today" :
+        ${fact(model.qldForecast ? "Local fire ban" : "Total fire ban", todayBan, model.today.totalFireBan === true ? "Restrictions apply today" :
           model.today.totalFireBan === false ? "Today" : "Check official sources",
           icon("ban"), display.showDanger && "forecast")}
         ${fact("Incidents in radius", model.feed.stale && !model.incidentCount ? "Unknown" : escapeHtml(model.incidentCount), incidentSubline,
@@ -2500,7 +2503,7 @@ const renderCompact = (model, title, showMap = false) => {
           model.feed.attribution,
         )}</a></p>
         ${
-          model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) || isPresent(model.tomorrow.fbi) || model.fireWeatherWarnings.length > 0
+          model.qldForecast ? "Source · QFD" : model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) || isPresent(model.tomorrow.fbi) || model.fireWeatherWarnings.length > 0
             ? renderCompactBomAttribution() : ""
         }
         </footer>
@@ -2543,14 +2546,14 @@ const renderDangerDetails = (model) => {
         <span class="drawer-chevron">${icon("chevron")}</span>
       </summary>
       <div class="drawer-content">
-        ${model.dangerDistrict ? '<p>' + escapeHtml(model.dangerDistrict) + (model.saForecast ? ' · SA CFS' : '') + '</p>' : ''}
+        ${model.dangerDistrict ? '<p>' + escapeHtml(model.dangerDistrict) + (model.qldForecast ? ' · QFD' : model.saForecast ? ' · SA CFS' : '') + '</p>' : ''}
         <div class="forecast-grid">
-          ${renderForecastDay("Today", model.today)}
-          ${renderForecastDay("Tomorrow", model.tomorrow)}
+          ${renderForecastDay("Today", model.today, model)}
+          ${renderForecastDay("Tomorrow", model.tomorrow, model)}
         </div>
         ${renderFireWeatherWarnings(model.fireWeatherWarnings)}
         ${
-          model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) ||
+          model.qldForecast ? "Source · QFD" : model.saForecast ? "Source · SA CFS" : isPresent(model.today.fbi) ||
           isPresent(model.tomorrow.fbi) ||
           model.fireWeatherWarnings.length > 0
             ? renderBomAttribution()
