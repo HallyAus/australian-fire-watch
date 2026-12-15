@@ -35,12 +35,12 @@ updated. The sidebar dashboard and reusable card come with the integration.
 > incidents cannot establish safety. In a life-threatening emergency call **000**.
 
 > [!IMPORTANT]
-> **South Australia**. The published [v1.4.0](https://github.com/HallyAus/australian-fire-watch/releases/tag/v1.4.0)
-> uses a retired incident feed. It can report a successful refresh with no fires.
-> Use [CFS incidents and warnings](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/)
-> directly. The replacement feed and SA district support described here are in
-> this source revision. Check the [release notes](https://github.com/HallyAus/australian-fire-watch/releases)
-> for your installed version before relying on those features.
+> **South Australia**. Upgrade from v1.4.0 to [v1.5.0 or later](https://github.com/HallyAus/australian-fire-watch/releases/latest)
+> to replace the retired incident feed. Choose your **SA fire ban district**
+> in the integration options for ratings and ban data. Use the [CFS map](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/)
+> for full warning boundaries.
+
+[What changed in v1.5.0](STATUS.md) · [Morning reminder settings](#morning-forecast-reminders)
 
 ![Desktop dashboard with a sample Advice warning, priority incident and pending morning forecast](docs/images/overview-desktop.png)
 
@@ -88,7 +88,7 @@ lists two separate products.
 | [CFS district forecasts](https://data.eso.sa.gov.au/prod/cfs/criimson/fireDangerRating.xml) | Also select **SA fire ban district** | Today and tomorrow's rating, Total Fire Ban and Fire Behaviour Index (FBI) when supplied |
 
 Existing SA entries use the new incident endpoint automatically on upgrading
-to a build containing this fix. Open the entry's options and select your
+to v1.5.0 or later. Open the entry's options and select your
 [actual CFS district](https://www.cfs.sa.gov.au/warnings-restrictions/restrictions/total-fire-bans-ratings/)
 to see forecasts. Changing the incident radius has no effect on district data.
 Forecast days follow Adelaide local time. Missing declarations remain unknown.

@@ -1,40 +1,28 @@
 # Australian Fire Watch status
 
-## Unreleased dashboard and notification changes, 16 December 2026
+## v1.5.0 · 16 December 2026
 
-- Add a 9 am local default for overnight NSW High forecasts with no prior
-  rating or ban, and unchanged ban reminders after a previous announcement.
-  The first current district poll rechecks each pending date after a restart.
-  New bans, actual increases, Catastrophic danger and warning alerts bypass it.
-- Shorten incident titles and show the road, proximity and change in the
-  body. Add optional filtering for low-priority closures and control-only
-  improvements. Use the same wording in the assigned-alert blueprint.
-- Separate planned waits from delivery failures. Show scheduling, recipients,
-  acceptance and retry status on both the compact card and the full dashboard.
-- Redesign the main warning and compact card with local vector artwork and
-  category gauges. Add shortcuts to incident, forecast, warning and reminder
-  details. See the [dashboard guide](README.md#dashboard-and-card) for
-  synthetic phone, desktop and forecast previews.
+## South Australia
 
-## Unreleased source review, 15 December 2026
+- Restore CFS incident and warning updates after the old feed was retired. Fire Watch now rejects retirement notices and flags stale or incomplete data.
+- Add district fire danger ratings, Total Fire Ban status and the Fire Behaviour Index when published. Existing SA entries switch incident feeds automatically. **Choose your SA fire ban district** in the integration options to enable forecasts.
+- Show proximity to published warning areas separately from the incident marker. The map still shows points. Use the [CFS map](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/) for full warning boundaries. Automatic district notifications remain NSW-only.
 
-The public v1.4.0 tag and the 1.4.1 development baseline both use the retired
-SA feed. See [issue 22](https://github.com/HallyAus/australian-fire-watch/issues/22)
-and the [CFS product directory](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/rss-feeds.jsp).
+### Dashboard and notifications
 
-- Switch to CFS CAP-AU and reject retirement notices. Merge warning polygons
-  and points by CFS incident number while preserving the official level,
-  instructions and point location. A frozen feed cannot confirm resolution.
-- Add optional SA district forecasts with Adelaide date handling. A failed
-  forecast leaves the ban unknown without blocking current incident alerts.
-  NSW remains the district source on entries that include NSW.
-- Distinguish retained warnings from current records across jurisdictions.
-  Show partial outages, warning area proximity and out-of-radius warnings.
-  Include matching geolocation markers beyond the summary's list limits.
-- Expand the README, dashboard example, feed checker and regression tests.
+- See the official warning, priority incident, distance and recommended action together. Tap the new gauges, incident count or bell to open details. Compare today and tomorrow on desktop or use the updated compact card.
+- Shorten phone alerts and show what changed. Turn on **Fewer routine incident notifications** to skip low-level removals and updates that only report an improvement to Under control.
+- Hold first overnight NSW High forecasts with no previous rating or ban, and reminders for unchanged, previously announced bans, until the first current update at or after **9 am** in Home Assistant’s time zone. New bans, worsening ratings, Catastrophic danger and incident warnings bypass this schedule. Set **NSW morning forecast reminders** to `00:00` to disable the hold.
+- Distinguish scheduled reminders from delivery failures. Pending forecasts survive a restart and are checked again before delivery.
+- Move time zone and dashboard file checks off the Home Assistant event loop.
 
-The native map uses markers. Consult CFS for the full warning geometry.
-This source change does not publish a HACS release.
+### Updating
+
+Update through HACS, check your Home Assistant configuration and restart Home Assistant. Refresh the dashboard after the restart. If you use the optional [notification blueprint](https://github.com/HallyAus/australian-fire-watch/blob/v1.5.0/blueprints/automation/hallyaus/australian_fire_watch_assigned_alerts.yaml), reimport it for the new wording. Automations triggered directly by sensor changes can still run overnight.
+
+Keep official emergency alerts enabled. Missing incidents or an empty map do not establish safety.
+
+[Dashboard examples and setup guide](https://github.com/HallyAus/australian-fire-watch/blob/v1.5.0/README.md) · [All changes since v1.4.0](https://github.com/HallyAus/australian-fire-watch/compare/v1.4.0...v1.5.0)
 
 ## 1.3.2 Lovelace configuration-error recovery
 

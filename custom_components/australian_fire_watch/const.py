@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 DOMAIN = "australian_fire_watch"
 NAME = "Australian Fire Watch"
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 CONFIG_ENTRY_VERSION = 2
 
 # Construct this once during integration import. Creating a ZoneInfo instance for
