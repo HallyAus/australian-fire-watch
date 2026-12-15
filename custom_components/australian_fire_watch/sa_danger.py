@@ -38,6 +38,7 @@ def parse_sa_danger(payload: bytes | str) -> dict[str, Any]:
         if not name or name in districts:
             raise FeedParseError("Missing or duplicate SA district")
         days: dict[str, Any] = {}
+        declarations: dict[str, dict[str | None, str]] = {}
         for period in _children(area, "forecast-period"):
             start = _parse_datetime(period.get("start-time-utc"))
             end = _parse_datetime(period.get("end-time-utc"))
@@ -47,14 +48,19 @@ def parse_sa_danger(payload: bytes | str) -> dict[str, Any]:
             if local.time() != datetime.min.time() or end != local + timedelta(days=1):
                 raise FeedParseError("SA period does not cover one local day")
             date = local.date().isoformat()
-            if date in days:
-                raise FeedParseError("Duplicate SA forecast date")
             fields = {}
             for node in _children(period, "text"):
                 key = node.get("type")
                 if key in fields:
                     raise FeedParseError("Duplicate SA forecast value")
                 fields[key] = (node.text or "").strip()
+            # At local midnight CFS can publish the same Adelaide day at
+            # indices 1 and 2. Only coalesce identical raw declarations.
+            if date in declarations:
+                if fields != declarations[date]:
+                    raise FeedParseError("Conflicting SA forecasts for one date")
+                continue
+            declarations[date] = fields
             rating = normalize_danger(fields.get("fire_danger"))
             ban = {"true": True, "false": False}.get(
                 fields.get("fire_ban", "").casefold()

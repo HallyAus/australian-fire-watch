@@ -127,6 +127,37 @@ class CfsTests(unittest.TestCase):
             self.assertIsNone(day["total_fire_ban"])
             self.assertIsNone(day["fbi"])
 
+    def test_midnight_duplicate_is_one_day_not_tomorrow(self):
+        period = FORECAST[
+            FORECAST.index("<forecast-period") : FORECAST.index("</area>")
+        ]
+        second = period.replace("<forecast-period ", '<forecast-period index="2" ')
+        third = (
+            period.replace("12-15", "12-16")
+            .replace("12-14", "12-15")
+            .replace("28", "42")
+        )
+        xml = FORECAST.replace("</area>", second + third + "</area>")
+        product = parse_sa_danger(xml)
+        now = datetime(2026, 12, 14, 13, 31, tzinfo=timezone.utc)
+        days = sa_danger_days(product, "Mid North", now)
+        self.assertEqual(days["today"]["fbi"], 28)
+        self.assertEqual(days["tomorrow"]["fbi"], 42)
+        self.assertEqual(len(product["districts"]["Mid North"]), 2)
+
+    def test_conflicting_declarations_never_silently_override(self):
+        period = FORECAST[
+            FORECAST.index("<forecast-period") : FORECAST.index("</area>")
+        ]
+        for old, new in (("false", "true"), ("High", "Extreme"), ("28", "29")):
+            with (
+                self.subTest(field=old),
+                self.assertRaisesRegex(FeedParseError, "Conflicting"),
+            ):
+                parse_sa_danger(
+                    FORECAST.replace("</area>", period.replace(old, new) + "</area>")
+                )
+
     def test_missing_ban_never_defaults_to_false(self):
         result = parse_sa_danger(FORECAST.replace("false", "pending"))
         self.assertIsNone(

@@ -4,7 +4,7 @@
 
 ## South Australia
 
-- Restore CFS incident and warning updates after the old feed was retired. Fire Watch now rejects retirement notices and flags stale or incomplete data.
+- Restore CFS incident and warning updates after the old feed was retired. Fire Watch now rejects retirement notices and flags stale or incomplete data. Identical forecast periods repeated at Adelaide midnight count once.
 - Add district fire danger ratings, Total Fire Ban status and the Fire Behaviour Index when published. Existing SA entries switch incident feeds automatically. **Choose your SA fire ban district** in the integration options to enable forecasts.
 - Show proximity to published warning areas separately from the incident marker. The map still shows points. Use the [CFS map](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/) for full warning boundaries. Automatic district notifications remain NSW-only.
 
