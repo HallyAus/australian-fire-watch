@@ -30,6 +30,8 @@ class FrontendBootstrapTests(unittest.IsolatedAsyncioTestCase):
             "DATA_FRONTEND_MODULE": "frontend_module_registered",
             "DATA_PANEL_LOCK": "panel_lock", "DATA_MOBILE_LISTENER": "mobile_listener",
             "_async_register_panel": register,
+            "websocket_api": SimpleNamespace(async_register_command=lambda *_: None),
+            "websocket_warning_areas": object(),
         }
 
     async def test_frontend_registration_does_not_wait_for_external_feed(self):

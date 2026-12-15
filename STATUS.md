@@ -1,5 +1,22 @@
 # Australian Fire Watch status
 
+## v1.6.0 · 16 December 2026
+
+### What's new
+
+- Open **View warning areas** on the Fire Watch map for current SA and NSW warning boundaries. Select a warning to zoom in. The native pin map is still the default.
+- Queensland users can enable **QLD ratings and local fire bans** for district ratings and council restrictions. The lookup shares the monitored zone's coordinates with QFD ArcGIS only when enabled. Thanks to @Astute4185 for the Queensland contribution.
+- Fire Watch keeps a same-day Queensland rating when the forecast rolls forward early. A failed council query leaves ban status unavailable. Incident updates continue independently.
+- Updated Home Assistant runtime tests, dashboard checks and release tooling.
+
+### Updating
+
+Update in HACS, check your Home Assistant configuration, restart Home Assistant and refresh the dashboard. Existing cards and notification assignments carry over. If upgrading from v1.4.0, choose your **SA fire ban district** for ratings, Total Fire Ban and FBI data.
+
+The optional boundary view uses OpenStreetMap tiles. A missing outline or marker cannot establish safety. Follow official warnings and check the relevant agency map for current instructions.
+
+[Setup and map guide](https://github.com/HallyAus/australian-fire-watch/blob/v1.6.0/README.md) · [All changes since v1.5.0](https://github.com/HallyAus/australian-fire-watch/compare/v1.5.0...v1.6.0)
+
 ## v1.5.0 · 16 December 2026
 
 ## South Australia

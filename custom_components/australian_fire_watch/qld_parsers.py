@@ -109,7 +109,9 @@ def parse_forecast(
     }
 
 
-def parse_local_fire_ban(payload: Any) -> dict[str, Any]:
+def parse_local_fire_ban(
+    payload: Any, *, now: datetime | None = None
+) -> dict[str, Any]:
     """Parse explicit QFD fire-ban states; never derive No Ban from zero rows."""
     row = _one_feature(payload)
     if row is None:
@@ -119,13 +121,21 @@ def parse_local_fire_ban(payload: Any) -> dict[str, Any]:
         raise QldDataError("Council name missing")
     if raw not in ("Fire Ban", "No Fire Ban"):
         raise QldDataError("Unexpected fire-ban state")
+    start = _timestamp(row.get("DATE_FROM"))
+    end = _timestamp(row.get("DATE_TO"))
+    if start and end and end < start:
+        raise QldDataError("Inconsistent declaration dates")
+    if raw == "Fire Ban":
+        checked = now or datetime.now(UTC)
+        if (start and start > checked) or (end and end <= checked):
+            raise QldDataError("Declaration outside its effective dates")
     link = row.get("Link")
     return {
         "state": raw == "Fire Ban",
         "raw_status": raw,
         "lga": council.strip(),
-        "effective_from": _iso(_timestamp(row.get("DATE_FROM"))),
-        "effective_to": _iso(_timestamp(row.get("DATE_TO"))),
+        "effective_from": _iso(start),
+        "effective_to": _iso(end),
         "record_updated_at": _iso(_timestamp(row.get("FMETimestamp"))),
         "declaration_url": link if isinstance(link, str) and link.startswith("https://") else None,
     }

@@ -295,7 +295,8 @@ class FakeSession:
     def __init__(self, responses):
         self.responses = responses
 
-    def get(self, url, *, params, headers):
+    def get(self, url, *, params, headers, allow_redirects):
+        assert allow_redirects is False
         assert params["geometryType"] == "esriGeometryPoint"
         assert params["returnGeometry"] == "false"
         assert params["f"] == "json"
@@ -303,6 +304,13 @@ class FakeSession:
 
 
 class TestQldProvider(unittest.IsolatedAsyncioTestCase):
+    def test_out_of_window_declarations_never_become_no_ban(self):
+        for key, hours in (("DATE_FROM", 1), ("DATE_TO", -1)):
+            data = ban_payload("Fire Ban")
+            data["features"][0]["attributes"][key] = ms(NOW + timedelta(hours=hours))
+            with self.assertRaises(parsers.QldDataError):
+                parsers.parse_local_fire_ban(data, now=NOW)
+
     async def test_independent_health_and_statuses(self):
         session = FakeSession({
             arcgis.FDR_URL: forecast_payload(),

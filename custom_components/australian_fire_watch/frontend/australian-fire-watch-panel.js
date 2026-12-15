@@ -777,6 +777,11 @@ const normalizeModel = (hass, config = {}) => {
     plannedBurns,
     plannedBurnCount,
     priorityIncident,
+    areaIds: Object.entries(hass.states || {}).filter(([id, state]) =>
+      id.startsWith("geo_location.") && !isUnavailable(state.state) &&
+      state.attributes?.entry_id === attributes.entry_id && state.attributes.source === DOMAIN &&
+      state.attributes.has_warning_area === true
+    ).map(([id]) => id),
     extraMarkers: incidentCount > incidents.length || plannedBurnCount > plannedBurns.length
       ? extraMapMarkers(hass.states, attributes.entry_id) : [],
     readiness: normalizeReadiness(hass, attributes, config),
@@ -1389,6 +1394,15 @@ const STYLES = `
   details { border-top: 1px solid var(--fw-border); margin-top: 12px; padding-top: 10px; }
   summary { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 900; cursor: pointer; }
 
+  .area-switch { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+  .area-switch button { min-height:44px; color:var(--primary-text-color); }
+  .area-switch small { font-size:.78rem; }
+  .map-host .area-canvas { height:clamp(290px,42vh,540px); isolation:isolate; color:#222; }
+  .map-host > .area-list { display:grid; gap:6px; padding:10px; overflow-wrap:anywhere; }
+  .area-list button { display:flex; align-items:center; text-align:left; gap:9px; padding:9px; min-height:44px; background:transparent; border:1px solid var(--fw-border); border-radius:10px; color:inherit; cursor:pointer; font:inherit; }
+  .area-list button::before { content:""; width:10px; height:10px; flex:none; border:2px solid var(--level); background:color-mix(in srgb,var(--level) 28%,transparent); }
+  .area-list button[aria-pressed="true"] { border-color:var(--level); }
+  .area-list small { font-size:.8rem; }
   .map-host { position: relative; min-height: 0; overflow: hidden; border: 1px solid var(--fw-border); border-radius: 14px; background: rgba(0,0,0,.1); }
   .map-host > * { display: block; min-height: 0; }
   .map-host > * { width: 100%; }
@@ -1883,7 +1897,7 @@ const renderFireWeatherWarnings = (warnings) => {
   `;
 };
 
-const renderForecastDay = (label, day, model) => {
+const renderForecastDay = (label, day, model = {}) => {
   const rating = ratingLabel(day.rating);
   const fbi = !isPresent(day.fbi) || isUnavailable(day.fbi) ? "Not supplied" : day.fbi;
   const fireBan =
@@ -2680,7 +2694,15 @@ const renderMapFallback = (
   </div></div>
 `;
 
-const renderMapKey = () => `
+const renderMapKey = (model) => `
+  ${model.areaIds?.length ? `
+    <div class="area-switch">
+      <button type="button" class="button" data-action="toggle-areas" aria-pressed="${model.areaView}">
+        ${icon("map")} ${model.areaView ? "Back to incident pins" : "View warning areas"}
+      </button>
+      <small class="subtle">${model.feed.stale ? "Updates delayed. Check official maps." : "Published boundaries only"}</small>
+    </div>` : ""}
+
   <details class="map-legend"><summary>Map key ${icon("chevron")}</summary>
   <div class="map-key" aria-label="Map marker legend">
     <strong>Event</strong>
@@ -2703,7 +2725,7 @@ const renderCompactMap = (model) => `
       <strong id="compact-map-heading">Incidents near home</strong>
       <span>Home Assistant map · local view</span>
     </div>
-    ${renderMapKey()}
+    ${renderMapKey(model)}
     <div id="incident-map" class="map-host compact-map-host" aria-label="Fire incidents near the monitored location">
       ${renderMapFallback(undefined, model.feed.officialUrl)}
     </div>
@@ -2713,10 +2735,10 @@ const renderCompactMap = (model) => `
 const renderMap = (model) => `
   <section class="surface" aria-labelledby="map-heading">
     <div class="section-heading"><h2 id="map-heading">Incident map</h2>${icon("map")}</div>
-    <p class="subtle small">Markers show reported locations. Check official maps for warning boundaries.</p>
+    <p class="subtle small">Markers show reported locations. Check official maps for current warnings.</p>
     ${model.feed.stale ? '<p class="notice error">Map updates are incomplete or delayed. Check official sources.</p>' : ""}
-    ${renderMapKey()}
-    <div id="incident-map" class="map-host" aria-label="Official fire incident map">
+    ${renderMapKey(model)}
+    <div id="incident-map" class="map-host" aria-label="Fire incident map">
       ${renderMapFallback(undefined, model.feed.officialUrl)}
     </div>
   </section>
@@ -2917,6 +2939,7 @@ class AustralianFireWatchBase extends HTMLElement {
         updated: model.summary?.last_updated,
         stale: model.feed?.stale,
         extraMarkers: model.extraMarkers,
+        areaIds: model.areaIds,
         attributes: model.summary?.attributes,
         readinessStates,
         config: this._config,
@@ -2980,6 +3003,7 @@ class AustralianFireWatchBase extends HTMLElement {
   _render(force = false, suppliedModel = null) {
     if (!this.isConnected && !force) return;
     const model = suppliedModel || normalizeModel(this._hass, this._config);
+    model.areaView = Boolean(model.areaIds?.length && model.entryId && this._areasFor === model.entryId);
     model.deliveryOpen = this.shadowRoot.querySelector(".delivery")?.open;
     const opened = Array.from(this.shadowRoot.querySelectorAll(".info-drawer[open]"), item => item.id);
     const restoreDetails = () => {
@@ -3077,6 +3101,10 @@ class AustralianFireWatchBase extends HTMLElement {
   }
 
   _destroyIncidentMap() {
+    this._areaResize?.disconnect();
+    this._areaMap?.remove();
+    window.clearTimeout?.(this._expiryTimer);
+    this._areaResize = this._areaMap = this._expiryTimer = null;
     this._incidentMap = null;
   }
 
@@ -3089,10 +3117,101 @@ class AustralianFireWatchBase extends HTMLElement {
     );
   }
 
+  async _mountWarningAreas(host, model, token) {
+    const current = () => token === this._renderToken && host.isConnected;
+    const base = "/api/australian_fire_watch/frontend/leaflet-1.9.4";
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = base + ".css";
+    const styled = new Promise((resolve, reject) => {
+      css.onload = resolve;
+      css.onerror = reject;
+    });
+    this.shadowRoot.append(css);
+    try {
+      const [L, rows] = await Promise.all([
+        import(base + ".js"),
+        this._hass.callWS({ type: DOMAIN + "/warning_areas", entry_id: model.entryId }),
+        styled,
+      ]);
+      if (!current()) return;
+      const active = rows.filter(row => model.areaIds.includes(row.entity_id) &&
+        (!row.expires || Date.parse(row.expires) > Date.now()));
+      if (!active.length) throw new Error("No current boundaries");
+      const canvas = document.createElement("div");
+      canvas.className = "area-canvas";
+      canvas.setAttribute("aria-label", "Publisher warning boundaries");
+      const list = document.createElement("div");
+      list.className = "area-list";
+      const note = document.createElement("small");
+      note.textContent = "Only incidents with a published boundary are shown. Select a warning to zoom.";
+      const source = document.createElement("a");
+      source.textContent = "Check official map";
+      source.href = safeUrl(model.feed.officialUrl, DEFAULT_RFS_URL);
+      source.target = "_blank";
+      source.rel = "noopener noreferrer";
+      list.append(note, source);
+      host.replaceChildren(canvas, list);
+      const map = this._areaMap = L.map(canvas, { scrollWheelZoom:false, maxZoom:18 });
+      map.attributionControl.setPrefix(false);
+      const bounds = L.latLngBounds([]);
+      for (const row of active) {
+        const color = mapMarkerColor(row);
+        const layer = L.polygon(row.areas, { color, weight:3, fillOpacity:0.25, smoothFactor:0 });
+        const title = row.warning + " · " + row.title;
+        const label = document.createElement("span");
+        label.textContent = title;
+        layer.bindTooltip(label).addTo(map);
+        bounds.extend(layer.getBounds());
+        if (row.point?.every(Number.isFinite)) {
+          L.circleMarker(row.point, { color:"#202931", weight:2, fillColor:color,
+            fillOpacity:1, radius:6 }).bindTooltip(label.cloneNode(true)).addTo(map);
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = title;
+        button.style.setProperty("--level", color);
+        button.setAttribute("aria-pressed", "false");
+        button.onclick = () => {
+          const reset = button.getAttribute("aria-pressed") === "true";
+          for (const item of list.querySelectorAll("button")) item.setAttribute("aria-pressed","false");
+          button.setAttribute("aria-pressed", String(!reset));
+          map.fitBounds(reset ? bounds : layer.getBounds(), { padding:[22,22], maxZoom:15 });
+        };
+        list.append(button);
+      }
+      map.fitBounds(bounds, { padding:[22,22], maxZoom:15 });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        maxZoom:18,
+      }).on("tileerror", () => {
+        note.textContent = "Background map incomplete. Check the official map for location details.";
+      }).addTo(map);
+      this._areaResize = new ResizeObserver(() => { if (current()) map.invalidateSize(); });
+      this._areaResize.observe(canvas);
+      const until = Math.min(...active.filter(r => r.expires).map(r => Date.parse(r.expires)));
+      if (Number.isFinite(until)) {
+        this._expiryTimer = window.setTimeout(() => {
+          if (current()) this._render(true);
+        }, Math.max(0, Math.min(300000, until - Date.now())));
+      }
+    } catch {
+      if (!current()) return;
+      this._destroyIncidentMap();
+      host.innerHTML = renderMapFallback(
+        "Warning boundaries unavailable. Check the official map for current warnings.",
+        model.feed.officialUrl);
+    }
+  }
+
   async _mountIncidentMap(model, token) {
     const host = this.shadowRoot.getElementById("incident-map");
     if (!host) return;
     try {
+      if (model.areaView) {
+        await this._mountWarningAreas(host, model, token);
+        return;
+      }
       if (typeof window.loadCardHelpers !== "function") {
         throw new Error("Home Assistant card helpers are unavailable");
       }
@@ -3157,6 +3276,14 @@ class AustralianFireWatchBase extends HTMLElement {
         : action === "open-tomorrow" ? panel.querySelector(".forecast-card:last-child") : null;
       (detail || panel.querySelector(":scope > summary") || panel).focus({ preventScroll: true });
       (detail || panel).scrollIntoView({ block: "start" });
+      return;
+    }
+
+    if (action === "toggle-areas") {
+      const model = normalizeModel(this._hass, this._config);
+      this._areasFor = this._areasFor === model.entryId ? null : model.entryId;
+      this._render(true, model);
+      this.shadowRoot.querySelector('[data-action="toggle-areas"]')?.focus({ preventScroll:true });
       return;
     }
 

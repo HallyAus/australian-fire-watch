@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.components import websocket_api
 from homeassistant.components.frontend import (
     add_extra_js_url,
     async_register_built_in_panel,
@@ -83,6 +84,7 @@ from .const import (
     jurisdiction_codes,
 )
 from .coordinator import FireWatchCoordinator
+from .warning_map import websocket_warning_areas
 
 DATA_ENTRIES = "entries"
 DATA_PANEL = "panel_registered"
@@ -223,6 +225,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             DATA_MOBILE_LISTENER: None,
         },
     )
+    websocket_api.async_register_command(hass, websocket_warning_areas)
     domain_data.setdefault(DATA_PANEL_LOCK, asyncio.Lock())
     # The original card must be loadable even while setup is waiting for an
     # official feed, or when that first refresh has to be retried.

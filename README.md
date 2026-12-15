@@ -40,7 +40,7 @@ updated. The sidebar dashboard and reusable card come with the integration.
 > in the integration options for ratings and ban data. Use the [CFS map](https://www.cfs.sa.gov.au/warnings-restrictions/warnings/)
 > for full warning boundaries.
 
-[What changed in v1.5.0](STATUS.md) · [Morning reminder settings](#morning-forecast-reminders)
+[What changed in v1.6.0](STATUS.md) · [Morning reminder settings](#morning-forecast-reminders)
 
 ![Desktop dashboard with a sample Advice warning, priority incident and pending morning forecast](docs/images/overview-desktop.png)
 
@@ -75,7 +75,16 @@ Keep the monitoring radius at least as large as the largest alert radius.
 The monitored point is the centre of your zone. If a publisher supplies a
 warning polygon, the alert calculation uses distance to the area, including
 zero inside it. A map marker can be much farther away. The native map shows
-points. Open the official map to see the full warning boundary.
+points. Select **View warning areas** in the Fire Watch dashboard to see
+current SA and NSW polygons when available. Choose a warning to zoom in or
+**Back to incident pins** to return to the native map. The boundary view
+shows only warnings with published geometry. The outline is a warning area,
+not a fire perimeter. Check the official map for current instructions.
+
+Opening this optional view requests map tiles for the visible area from
+[OpenStreetMap](https://www.openstreetmap.org/copyright). Polygon data comes
+from your Home Assistant instance. Missing boundaries, expired warnings and
+tile errors do not establish safety.
 
 ## South Australia
 
@@ -97,6 +106,24 @@ Each entry displays one district forecast. With both NSW and SA selected,
 NSW takes priority. Use a separate SA entry for SA forecasts and check
 notification assignments to avoid duplicates. SA district data populates
 the dashboard and sensors. Automatic danger and ban notifications are NSW-only.
+
+## Queensland
+
+Select **QLD** for incidents. For district ratings and local fire bans, turn on
+**QLD ratings and local fire bans** in the entry options. This is off by default.
+When enabled, Fire Watch sends the monitored zone's coordinates to QFD's
+ArcGIS service on refresh to match the district and local council.
+
+- [Fire danger ratings](https://www.fire.qld.gov.au/prepare/bushfire/fire-danger-ratings)
+  use Queensland local dates. When the publisher rolls forward early, a previously
+  observed rating for today can remain available for the same district and date.
+- [Local fire bans](https://www.fire.qld.gov.au/safety-education/using-fire-outdoors/fire-bans-and-restrictions)
+  use the existing fire ban sensor. Check the council and QFD notice for coverage
+  and dates. A council result cannot establish restrictions for a specific address.
+  The ban and rating can each be unavailable independently.
+- For border locations, a QLD match takes priority over other district forecasts.
+  Use separate entries for different forecast districts. Automatic district
+  notifications are NSW-only.
 
 ## Check feed health
 
@@ -218,14 +245,14 @@ Earlier examples show the [desktop map](docs/images/dashboard-desktop.png),
 
 The integration combines the selected incident feeds. A current publisher can
 raise a warning even if another source is down. A partial assessment cannot
-confirm absence. Only NSW and SA supply district forecasts in this revision.
+confirm absence. District forecasts are available for NSW, SA and Queensland.
 
 | Jurisdiction | Publisher and product |
 | --- | --- |
 | ACT | ACT Emergency Services Agency CAP incidents |
 | NSW | NSW RFS CAP-AU, Current Incidents GeoJSON, IncidentAlerts, and fire-danger/Total Fire Ban products, optional BOM NSW context |
 | NT | NT Police, Fire and Emergency Services incident-map JSON |
-| Queensland | Queensland Fire Department ESCAD incidents and public warning points |
+| Queensland | Queensland Fire Department ESCAD incidents, public warning points and optional district ratings and council fire bans |
 | South Australia | CFS CAP-AU incidents and warnings, optional CFS district forecasts |
 | Tasmania | Tasmania Fire Service bushfire and alert KML |
 | Victoria | Emergency Management Victoria public events GeoJSON |

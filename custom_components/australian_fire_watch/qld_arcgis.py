@@ -122,7 +122,7 @@ class QldArcGISProvider:
             ),
             self._one(
                 "local_fire_ban", latitude, longitude,
-                parse_local_fire_ban, now=now,
+                lambda response: parse_local_fire_ban(response, now=now), now=now,
             ),
         )
         statuses = {forecast["health"], ban["health"]}
