@@ -22,7 +22,7 @@
 </p>
 
 
-[Install](#install-with-hacs) · [South Australia](#south-australia) · [Feed health](#check-feed-health) · [Cards](#dashboard-and-card) · [Notifications](#notifications) · [Screenshots](#screenshots)
+[Install](#install-with-marketplace) · [South Australia](#south-australia) · [Feed health](#check-feed-health) · [Cards](#dashboard-and-card) · [Notifications](#notifications) · [Screenshots](#screenshots)
 
 Monitor a Home Assistant zone for bushfires, grass fires and planned burns.
 See what the publisher reported, how far away it is and when the data last
@@ -44,9 +44,25 @@ updated. The sidebar dashboard and reusable card come with the integration.
 
 ![Desktop dashboard with a sample Advice warning, priority incident and pending morning forecast](docs/images/overview-desktop.png)
 
-## Install with HACS
+## Install with Marketplace
 
 Requires **Home Assistant 2025.12.0 or later**. No feed API key is needed.
+
+On Home Assistant 2026.11 or later, open **Settings → Marketplace**.
+If Australian Fire Watch is already installed, open it there to update.
+For a new install, search for **Australian Fire Watch**. If it is missing,
+choose **Add from link** and enter `HallyAus/australian-fire-watch`.
+Choose **Integration** if prompted, then install. Check the configuration,
+restart Home Assistant and follow steps 4 to 6 below.
+
+See [Marketplace help](https://www.home-assistant.io/integrations/marketplace/)
+for GitHub connection instructions. The [default catalogue submission](https://github.com/hacs/default/pull/10640)
+is awaiting review. A linked installation will switch to the catalogue automatically
+when the repository is listed.
+
+## Install with HACS
+
+For installations using HACS, follow these steps.
 
 1. In HACS, open the menu and select **Custom repositories**.
 2. Add `https://github.com/HallyAus/australian-fire-watch` as an **Integration**.
