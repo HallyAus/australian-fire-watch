@@ -632,3 +632,27 @@ async def test_short_incident_copy_in_blueprint(hass):
             parse_result=False,
         )
         assert result.strip() == data[field]
+
+
+@pytest.mark.parametrize("entry", [{"qld_location_lookup": True, "jurisdictions": ["QLD", "NSW"]}], indirect=True)
+async def test_qld_fetch_error_does_not_block_other_states(
+    hass, entry, loaded, feeds, caplog
+):
+    for name in ("rfs_cap", "rfs_incident_alerts"):
+        feeds[name] = snapshot(name, cap("iso-nsw", "Watch and Act"))
+    feeds["rfs_geojson"] = snapshot("rfs_geojson", geo("iso-nsw", "Watch and Act"))
+
+    async def boom(_self, latitude, longitude, *, now=None):
+        raise RuntimeError("fixture QLD failure")
+
+    with patch(
+        "custom_components.australian_fire_watch.coordinator.QldArcGISProvider.async_fetch",
+        new=boom,
+    ):
+        await loaded.async_refresh()
+        await hass.async_block_till_done()
+
+    assert loaded.last_update_success
+    assert "iso-nsw" in {item["id"] for item in loaded.data["incidents"]}
+    assert loaded.data["qld"]["health"] == "unavailable"
+    assert "QLD fire danger/ban fetch failed: RuntimeError" in caplog.text
