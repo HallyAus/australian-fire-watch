@@ -5,6 +5,10 @@
       "user": {
         "title": "Monitor an Australian location",
         "description": "Select every state or territory covered by this zone's monitoring radius. Most people need one jurisdiction; border communities may need two or more. Uses anonymous official emergency-service feeds and remains supplementary to official warning channels.",
+        "data_description": {
+          "reduce_routine_updates": "Skip low-level incidents leaving the list or radius, and updates that only change control to Under control. New warnings, escalations and changes to instructions still come through.",
+          "forecast_delivery_time": "Hold overnight High forecasts and unchanged fire ban reminders until this local time. New bans, worsening ratings, Catastrophic danger and incident warnings remain immediate."
+        },
         "data": {
           "name": "Location name",
           "zone": "Home Assistant zone",
@@ -15,7 +19,9 @@
           "readiness_entities": "Household readiness checkboxes (optional)",
           "notify_entities": "Notification recipients (recommended)",
           "notify_services": "Legacy notify actions (optional, one notify.* action per line)",
-          "enable_quiet_hours": "Defer routine clear and downgrade notifications overnight",
+          "reduce_routine_updates": "Fewer routine incident notifications",
+          "forecast_delivery_time": "NSW morning forecast reminders (00:00 for immediate delivery)",
+          "enable_quiet_hours": "Quiet hours for routine updates and downgrades",
           "quiet_start": "Quiet hours start",
           "quiet_end": "Quiet hours end",
           "monitor_radius_km": "Dashboard monitoring radius",
@@ -42,6 +48,10 @@
       "init": {
         "title": "Australian Fire Watch options",
         "description": "Select every state or territory covered by this zone's monitoring radius. Most people need one jurisdiction; border communities may need two or more. Emergency Warning cannot be snoozed; escalation always overrides acknowledgement or snooze.",
+        "data_description": {
+          "reduce_routine_updates": "Skip low-level incidents leaving the list or radius, and updates that only change control to Under control. New warnings, escalations and changes to instructions still come through.",
+          "forecast_delivery_time": "Hold overnight High forecasts and unchanged fire ban reminders until this local time. New bans, worsening ratings, Catastrophic danger and incident warnings remain immediate."
+        },
         "data": {
           "name": "Location name",
           "zone": "Home Assistant zone",
@@ -52,7 +62,9 @@
           "readiness_entities": "Household readiness checkboxes (optional)",
           "notify_entities": "Notification recipients (recommended)",
           "notify_services": "Legacy notify actions (optional, one notify.* action per line)",
-          "enable_quiet_hours": "Defer routine clear and downgrade notifications overnight",
+          "reduce_routine_updates": "Fewer routine incident notifications",
+          "forecast_delivery_time": "NSW morning forecast reminders (00:00 for immediate delivery)",
+          "enable_quiet_hours": "Quiet hours for routine updates and downgrades",
           "quiet_start": "Quiet hours start",
           "quiet_end": "Quiet hours end",
           "monitor_radius_km": "Dashboard monitoring radius",

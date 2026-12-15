@@ -37,6 +37,8 @@ from .const import (
     CONF_MONITOR_RADIUS,
     CONF_NOTIFY_ENTITIES,
     CONF_NOTIFY_SERVICES,
+    CONF_REDUCE_FOLLOW_UPS,
+    CONF_FORECAST_TIME,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_READINESS_ENTITIES,
@@ -54,6 +56,7 @@ from .const import (
     DEFAULT_JURISDICTION,
     DEFAULT_MONITOR_RADIUS_KM,
     DEFAULT_NAME,
+    DEFAULT_FORECAST_TIME,
     DEFAULT_QUIET_END,
     DEFAULT_QUIET_START,
     DEFAULT_STALE_AFTER_MINUTES,
@@ -145,6 +148,8 @@ YAML_ENTRY_SCHEMA = vol.Schema(
         vol.Optional(
             CONF_ENABLE_QUIET_HOURS, default=DEFAULT_ENABLE_QUIET_HOURS
         ): cv.boolean,
+        vol.Optional(CONF_REDUCE_FOLLOW_UPS, default=False): cv.boolean,
+        vol.Optional(CONF_FORECAST_TIME, default=DEFAULT_FORECAST_TIME): cv.time,
         vol.Optional(CONF_QUIET_START, default=DEFAULT_QUIET_START): cv.time,
         vol.Optional(CONF_QUIET_END, default=DEFAULT_QUIET_END): cv.time,
         vol.Optional(CONF_MONITOR_RADIUS, default=DEFAULT_MONITOR_RADIUS_KM): vol.All(

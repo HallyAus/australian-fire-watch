@@ -22,6 +22,8 @@ from .const import (
     CONF_NAME,
     CONF_NOTIFY_ENTITIES,
     CONF_NOTIFY_SERVICES,
+    CONF_REDUCE_FOLLOW_UPS,
+    CONF_FORECAST_TIME,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_READINESS_ENTITIES,
@@ -38,6 +40,7 @@ from .const import (
     DEFAULT_ENABLE_QUIET_HOURS,
     DEFAULT_MONITOR_RADIUS_KM,
     DEFAULT_NAME,
+    DEFAULT_FORECAST_TIME,
     DEFAULT_QUIET_END,
     DEFAULT_QUIET_START,
     DEFAULT_STALE_AFTER_MINUTES,
@@ -133,6 +136,14 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
             description={"suggested_value": notify_default},
         ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         vol.Required(
+            CONF_REDUCE_FOLLOW_UPS,
+            default=defaults.get(CONF_REDUCE_FOLLOW_UPS, False),
+        ): selector.BooleanSelector(),
+        vol.Required(
+            CONF_FORECAST_TIME,
+            default=str(defaults.get(CONF_FORECAST_TIME, DEFAULT_FORECAST_TIME)),
+        ): selector.TimeSelector(),
+        vol.Required(
             CONF_ENABLE_QUIET_HOURS,
             default=defaults.get(CONF_ENABLE_QUIET_HOURS, DEFAULT_ENABLE_QUIET_HOURS),
         ): selector.BooleanSelector(),
@@ -220,6 +231,7 @@ def _prepare(data: dict[str, Any]) -> dict[str, Any]:
     result[CONF_NOTIFY_ENTITIES] = (
         list(notify_entities) if isinstance(notify_entities, list) else []
     )
+    result[CONF_FORECAST_TIME] = str(result.get(CONF_FORECAST_TIME, DEFAULT_FORECAST_TIME))
     result[CONF_QUIET_START] = str(result.get(CONF_QUIET_START, DEFAULT_QUIET_START))
     result[CONF_QUIET_END] = str(result.get(CONF_QUIET_END, DEFAULT_QUIET_END))
     readiness = result.get(CONF_READINESS_ENTITIES, [])

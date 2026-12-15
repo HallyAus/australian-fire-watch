@@ -61,13 +61,13 @@
 
         const summary = {
           entity_id: "sensor.fixture_australian_fire_watch",
-          state: "incident_nearby",
+          state: "advice",
           last_updated: minutesAgo(2),
           attributes: {
             integration: "australian_fire_watch",
-            friendly_name: "Fixture Home Fire Watch",
+            friendly_name: "Demo home Fire Watch",
             entry_id: "fixture-entry",
-            location_name: "Fixture Home",
+            location_name: "Demo home",
             official_warning_level: "advice",
             summary:
               "An Advice-level bush fire is the highest-priority incident in the monitored radius.",
@@ -93,9 +93,9 @@
                 }
               },
               tomorrow: {
-                rating: "Extreme",
-                fbi: 58,
-                total_fire_ban: true,
+                rating: "High",
+                fbi: 38,
+                total_fire_ban: false,
                 issued_at: minutesAgo(90),
                 temperature_c: 36,
                 humidity_percent: 17,
@@ -116,7 +116,7 @@
               {
                 id: "fixture-advice-1",
                 entity_id: "geo_location.fixture_advice_fire",
-                title: "RIDGE ROAD, FIXTURE VALLEY",
+                title: "Ridge Road, Example Valley",
                 type: "Bush Fire",
                 warning_level: "Advice",
                 control_status: "Being controlled",
@@ -172,15 +172,25 @@
             fire_weather_warnings: [
               {
                 id: "fixture-weather-warning",
-                title: "Fire Weather Warning for the fixture district",
+                title: "Fire Weather Warning for Example Valley",
                 published_at: minutesAgo(35),
                 link: "https://www.bom.gov.au/nsw/warnings/"
               }
             ],
             alert_targets: ["notify.fixture_phone"],
+            notification_delivery: {
+              forecast_time: "09:00:00",
+              forecast_dates: [new Date(Date.now() + 86400000).toLocaleDateString("sv-SE", { timeZone: "Australia/Sydney" })],
+              time_zone: "Australia/Sydney",
+              quiet_hours: true,
+              quiet_start: "22:00:00",
+              quiet_end: "07:00:00",
+              last_successful_delivery: minutesAgo(360),
+              pending_count: 0
+            },
             alerts_assigned: true,
             feed: {
-              status: "ok",
+              status: "fresh",
               age_seconds: 120,
               stale_after_seconds: 2700,
               last_successful_update: minutesAgo(2),

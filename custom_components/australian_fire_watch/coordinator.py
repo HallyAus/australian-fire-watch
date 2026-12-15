@@ -43,6 +43,8 @@ from .const import (
     CONF_NAME,
     CONF_NOTIFY_ENTITIES,
     CONF_NOTIFY_SERVICES,
+    CONF_REDUCE_FOLLOW_UPS,
+    CONF_FORECAST_TIME,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_READINESS_ENTITIES,
@@ -58,6 +60,7 @@ from .const import (
     DEFAULT_ENABLE_QUIET_HOURS,
     DEFAULT_MONITOR_RADIUS_KM,
     DEFAULT_NAME,
+    DEFAULT_FORECAST_TIME,
     DEFAULT_QUIET_END,
     DEFAULT_QUIET_START,
     DEFAULT_STALE_AFTER_MINUTES,
@@ -78,6 +81,7 @@ from .const import (
     SYDNEY_TZ,
     jurisdiction_codes,
 )
+from .forecast_schedule import Pending, schedule_forecasts
 from .jurisdictions import Jurisdiction, jurisdiction_for
 from .model import (
     DangerLifecycleEvent,
@@ -95,6 +99,7 @@ from .model import (
     track_danger_lifecycle,
     track_incident_lifecycle,
 )
+from .notification_text import incident_text, routine_follow_up
 from .notifications import NotificationOutbox
 from .parsers import (
     FeedParseError,
@@ -160,6 +165,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._lifecycle_committed = False
         self._records: dict[str, dict[str, Any]] = {}
         self._danger_records: dict[str, dict[str, Any]] = {}
+        self._morning_pending: Pending = {}
         self._acknowledged: dict[str, str] = {}
         self._snoozed: dict[str, str] = {}
         self._baseline_complete = False
@@ -211,6 +217,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for key, value in (saved.get("records") or {}).items()
             if isinstance(value, Mapping)
         }
+        self._morning_pending = deepcopy(saved.get("morning_pending") or {})
         self._danger_records = {
             str(key): dict(value)
             for key, value in (saved.get("danger_records") or {}).items()
@@ -284,6 +291,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     any(result.snapshot_current for result in results),
                     self._feed["assessment_complete"],
                 )
+                if nsw is None:
+                    self._morning_pending.clear()
                 danger_events = (
                     await self._async_track_danger_lifecycle(nsw.danger_current)
                     if nsw is not None
@@ -908,7 +917,24 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "weather": self._weather_context(),
             "readiness_entities": list(self.config.get(CONF_READINESS_ENTITIES, [])),
             "alerts_assigned": bool(alert_targets),
-            "notification_delivery": self._outbox.status(),
+            "notification_delivery": {
+                **self._outbox.status(),
+                "forecast_time": str(
+                    self.config.get(CONF_FORECAST_TIME, DEFAULT_FORECAST_TIME)
+                )
+                if "NSW" in jurisdiction_codes(self.config)
+                else None,
+                "forecast_dates": sorted(self._morning_pending),
+                "reduce_routine_updates": bool(self.config.get(CONF_REDUCE_FOLLOW_UPS)),
+                "time_zone": self.hass.config.time_zone,
+                "quiet_hours": bool(
+                    self.config.get(CONF_ENABLE_QUIET_HOURS, DEFAULT_ENABLE_QUIET_HOURS)
+                ),
+                "quiet_start": str(
+                    self.config.get(CONF_QUIET_START, DEFAULT_QUIET_START)
+                ),
+                "quiet_end": str(self.config.get(CONF_QUIET_END, DEFAULT_QUIET_END)),
+            },
             "last_known_warning_records": [
                 {
                     "incident_id": key,
@@ -1097,6 +1123,39 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._danger,
             baseline_complete=previous_baseline,
         )
+        zone = (
+            dt_util.get_time_zone(self.hass.config.time_zone)
+            or dt_util.get_default_time_zone()
+        )
+        release = _clock_time(
+            self.config.get(CONF_FORECAST_TIME, DEFAULT_FORECAST_TIME)
+        )
+        # A silent first snapshot or an undelivered declaration must never
+        # turn the first current-day ban alert into a routine reminder.
+        danger_tag = f"australian-fire-watch-{self.entry.entry_id}-danger-"
+        delivery_problem = bool(self._outbox.last_error) or any(
+            str(item.get("tag", "")).startswith(danger_tag)
+            for item in self._outbox.pending.values()
+        )
+        for event in events:
+            self._outbox.discard_tag(danger_tag + event.danger_id)
+        self._morning_pending, ready = schedule_forecasts(
+            self._morning_pending,
+            events,
+            self._danger,
+            datetime.now(zone),
+            release or datetime.min.time(),
+            delivery_problem=delivery_problem,
+        )
+        announced = {event.danger_id for event in ready}
+        for key, record in records.items():
+            if record["period"] == "tomorrow" and record["total_fire_ban"] is True:
+                previous = previous_records.get(key, {})
+                record["ban_announced"] = key in announced or bool(
+                    previous.get("ban_announced")
+                    and previous.get("district") == record["district"]
+                    and previous.get("rating") == record["rating"]
+                )
         self._danger_records = records
         self._danger_baseline_complete = baseline_complete
         # Persisted atomically with staged notifications by _async_emit_events.
@@ -1105,7 +1164,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "Established fire-danger baseline for %s; initial alerts suppressed",
                 self.entry.title,
             )
-        return list(events)
+        return ready
 
     def _persistent_state(self) -> dict[str, Any]:
         return deepcopy(
@@ -1114,6 +1173,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "danger_baseline_complete": self._danger_baseline_complete,
                 "records": self._records,
                 "danger_records": self._danger_records,
+                "morning_pending": self._morning_pending,
                 "acknowledged": self._acknowledged,
                 "snoozed": self._snoozed,
                 "notification_outbox": self._outbox.export(),
@@ -1178,7 +1238,12 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for event in events:
             notification_allowed = self._notification_allowed(event)
             official_url = self._event_official_url(event)
+            title, message = incident_text(
+                event, str(self.config.get(CONF_NAME, DEFAULT_NAME))
+            )
             payload = {
+                "notification_title": title,
+                "notification_message": message,
                 "alert_kind": "incident",
                 "entry_id": self.entry.entry_id,
                 "location_name": str(self.config.get(CONF_NAME, DEFAULT_NAME)),
@@ -1208,15 +1273,14 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self._async_notify(event, test=False)
 
         for danger_event in danger_events:
-            delivery_priority = danger_notification_priority(
-                danger_event.danger, danger_event.lifecycle
-            )
+            delivery_priority = _danger_priority(danger_event)
             payload = {
                 "alert_kind": "danger",
                 "entry_id": self.entry.entry_id,
                 "location_name": str(self.config.get(CONF_NAME, DEFAULT_NAME)),
                 "lifecycle": danger_event.lifecycle,
                 "danger_id": danger_event.danger_id,
+                "morning_reminder": danger_event.morning_reminder,
                 "danger": dict(danger_event.danger),
                 "previous": dict(danger_event.previous or {}),
                 "qualifies_for_alert": danger_event.qualifies_for_alert,
@@ -1252,6 +1316,13 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return previous_url or self.jurisdiction.official_url
 
     def _notification_allowed(self, event: LifecycleEvent) -> bool:
+        if self.config.get(CONF_REDUCE_FOLLOW_UPS) and routine_follow_up(event):
+            # A control improvement must not erase an undelivered first alert.
+            if event.lifecycle != "updated" or not any(
+                item.get("incident_id") == event.incident_id
+                for item in self._outbox.pending.values()
+            ):
+                return False
         if event.lifecycle in {
             "escalated",
             "deescalated",
@@ -1278,59 +1349,14 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         incident = event.incident
         official_url = self._event_official_url(event)
-        if incident is None:
-            previous_title = str(
-                (event.previous or {}).get("title") or event.incident_id
-            )
-            title = f"Incident feed update â€” {previous_title}"
-            message = (
-                f"{previous_title} is no longer in current feed after two healthy "
-                "snapshots. This does not confirm the area is safe; check the "
-                "official incident feed."
-            )
+        title, message = incident_text(
+            event, str(self.config.get(CONF_NAME, DEFAULT_NAME))
+        )
+        if incident is None or event.lifecycle == "left_radius":
             actions = [
-                {
-                    "action": "URI",
-                    "title": "Open official map",
-                    "uri": official_url,
-                }
-            ]
-        elif event.lifecycle == "left_radius":
-            title = f"Incident range update â€” {incident.title}"
-            message = (
-                f"{incident.title} moved outside the configured monitor radius. "
-                "It remains in the official feed; check the official map for its "
-                "current status."
-            )
-            actions = [
-                {
-                    "action": "URI",
-                    "title": "Open official map",
-                    "uri": official_url,
-                }
+                {"action": "URI", "title": "Open official map", "uri": official_url}
             ]
         else:
-            title_prefix = {
-                WarningLevel.EMERGENCY_WARNING: "Emergency Warning",
-                WarningLevel.WATCH_AND_ACT: "Watch and Act",
-                WarningLevel.ADVICE: "Advice",
-            }.get(WarningLevel(incident.warning_level), "Fire incident nearby")
-            title = f"{'TEST â€” ' if test else ''}{title_prefix} â€” {incident.title}"
-            distance = (
-                f"{incident.distance_km:.1f} km {incident.direction or ''} of "
-                f"{self.config.get(CONF_NAME, DEFAULT_NAME)}"
-                if incident.distance_km is not None
-                else "Distance unavailable"
-            )
-            if incident.within_warning_area is True:
-                distance = f"Monitored point inside warning area. Marker {distance}"
-            elif incident.distance_to_warning_area_km is not None:
-                distance = f"Warning boundary {incident.distance_to_warning_area_km:.1f} km away. Marker {distance}"
-            message = (
-                f"{event.lifecycle.replace('_', ' ').title()}: "
-                f"{incident.warning_level}; {incident.control_status}; {distance}. "
-                f"{incident.instruction or 'Check official updates now.'}"
-            )
             action_base = f"{self.entry.entry_id}|{incident.id}"
             actions = [
                 {
@@ -1361,8 +1387,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             nearest = matches[0]
             site = camera_catalogue()[nearest["site_id"]]
             message += (
-                f" Camera nearby: {site['name']}, {nearest['distance_km']:.1f} km "
-                "from reported fire location. Visibility and direction may vary."
+                f"\nCamera · {site['name']}, {nearest['distance_km']:.1f} km from reported fire location."
+                " Visibility varies."
             )
             # Android displays at most three actions. Keep official access and
             # acknowledgement; the dashboard still offers snooze controls.
@@ -1411,7 +1437,6 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         services = _notification_recipients(self.config)
         if not services:
             return
-        detail = dict(event.danger)
         title = _danger_summary(event)
         message = _danger_notification_message(event)
         data: dict[str, Any] = {
@@ -1429,7 +1454,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
             ],
         }
-        priority = danger_notification_priority(detail, event.lifecycle)
+        priority = _danger_priority(event)
         _apply_notification_priority(data, priority, "danger")
         now = datetime.now(timezone.utc)
         await self._async_send_notification(
@@ -1572,7 +1597,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "direct_delivery_configured": bool(
                     _notification_recipients(self.config)
                 ),
-                "summary": f"TEST â€” {normalized}",
+                "summary": f"TEST · {normalized}",
                 "recommended_action": "Verify delivery only; no incident exists.",
                 "notification_tag": f"australian-fire-watch-test-{self.entry.entry_id}",
                 "test": True,
@@ -1605,16 +1630,22 @@ def _danger_period_label(detail: Mapping[str, Any]) -> str:
     return str(detail.get("date") or "Fire danger")
 
 
+def _danger_priority(event: DangerLifecycleEvent) -> str:
+    if event.morning_reminder:
+        return "normal"
+    return danger_notification_priority(event.danger, event.lifecycle)
+
+
 def _danger_summary(event: DangerLifecycleEvent) -> str:
     detail = event.danger
     period = _danger_period_label(detail)
     district = str(detail.get("district") or "configured district")
     rating = str(detail.get("rating") or "Unknown")
     if event.lifecycle == "resolved":
-        return f"Fire danger declaration changed â€” {district}"
+        return f"Fire danger update · {district}"
     if detail.get("total_fire_ban") is True:
-        return f"Total Fire Ban {period.casefold()} â€” {district} ({rating})"
-    return f"{rating} fire danger {period.casefold()} â€” {district}"
+        return f"Total Fire Ban {period.casefold()} · {district}"
+    return f"{rating} fire danger {period.casefold()} · {district}"
 
 
 def _danger_recommended_action(event: DangerLifecycleEvent) -> str:
@@ -1635,24 +1666,17 @@ def _danger_recommended_action(event: DangerLifecycleEvent) -> str:
 
 def _danger_notification_message(event: DangerLifecycleEvent) -> str:
     detail = event.danger
+    day = str(detail.get("date") or event.danger_id)
+    try:
+        day = datetime.fromisoformat(day).strftime("%a %d %b").replace(" 0", " ")
+    except ValueError:
+        pass
+    rating = detail.get("rating", "Unknown")
     if event.lifecycle in {"deescalated", "resolved"}:
-        previous = event.previous or {}
-        return (
-            f"The previously published {previous.get('rating', 'fire danger')} "
-            f"rating / Total Fire Ban for {previous.get('date', event.danger_id)} "
-            "has changed. Check the current NSW RFS declaration; this does not "
-            "confirm conditions are safe."
-        )
-    ban_text = (
-        " A Total Fire Ban is declared." if detail.get("total_fire_ban") is True else ""
-    )
-    return (
-        f"{event.lifecycle.replace('_', ' ').title()}: "
-        f"{detail.get('rating', 'Unknown')} fire danger for "
-        f"{detail.get('district', 'the configured district')} on "
-        f"{detail.get('date', event.danger_id)}.{ban_text} "
-        f"{_danger_recommended_action(event)}"
-    )
+        return f"{day} · The declaration changed. Check NSW RFS for the current rating and restrictions."
+    if detail.get("total_fire_ban") is True:
+        return f"{day} · {rating} fire danger. Check NSW RFS restrictions before outdoor activities."
+    return f"{day} · {_danger_recommended_action(event)}"
 
 
 def _apply_notification_priority(
@@ -1834,9 +1858,9 @@ def _recommended_action(status: str) -> str:
 
 def _summary_text(status: str, highest: Incident | None, feed: dict[str, Any]) -> str:
     if status == "unavailable":
-        return "Live incident updates unavailable â€” check official sources"
+        return "Live incident updates unavailable. Check official sources"
     if status == "stale":
-        return "Live incident updates stale â€” check official sources"
+        return "Live incident updates stale. Check official sources"
     if highest and status not in {"no_current_warning", "planned_activity"}:
         distance = (
             f" ({highest.distance_km:.1f} km)"

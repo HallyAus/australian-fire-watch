@@ -17,6 +17,7 @@ if _PACKAGE not in sys.modules:
 
 from custom_components.australian_fire_watch.model import (  # noqa: E402
     Incident,
+    LifecycleEvent,
     authoritative_incident_snapshot_valid,
     classify_transition,
     incident_event_summary,
@@ -28,6 +29,99 @@ from custom_components.australian_fire_watch.model import (  # noqa: E402
     sort_incidents_by_distance,
     track_incident_lifecycle,
 )
+
+
+from custom_components.australian_fire_watch.notification_text import (  # noqa: E402
+    incident_text,
+    routine_follow_up,
+)
+
+
+class PhoneAlertTests(unittest.TestCase):
+    def setUp(self):
+        self.fire = Incident(
+            "example",
+            "RIDGE ROAD, EXAMPLE VALLEY",
+            warning_level="Advice",
+            control_status="Being controlled",
+            distance_km=38.1,
+            direction="N",
+            instruction="A fire has started There is no immediate danger. Stay up to date in case the situation changes",
+        )
+        self.old = incident_snapshot(self.fire, qualified=True)
+
+    def update(self, **changes):
+        from dataclasses import replace
+
+        fire = replace(self.fire, **changes)
+        return LifecycleEvent(fire.id, "updated", fire, self.old, True)
+
+    def test_short_control_update(self):
+        event = self.update(control_status="Under control")
+        title, body = incident_text(event, "Home")
+        self.assertEqual(title, "Advice · Example Valley")
+        self.assertEqual(
+            body,
+            "Ridge Road · 38.1 km N of Home\nNow under control. Stay up to date in case the situation changes.",
+        )
+        self.assertTrue(routine_follow_up(event))
+
+    def test_preserve_custom_advice_and_urgent_warnings(self):
+        for level in ("Advice", "Watch and Act", "Emergency Warning"):
+            event = self.update(
+                warning_level=level,
+                control_status="Under control",
+                instruction=self.fire.instruction + ". Use the east road.",
+            )
+            title, body = incident_text(event, "Home")
+            self.assertTrue(title.startswith(level))
+            self.assertIn("Use the east road.", body)
+            self.assertFalse(routine_follow_up(event))
+        for level in ("Watch and Act", "Emergency Warning"):
+            self.assertFalse(routine_follow_up(self.update(warning_level=level)))
+
+    def test_cautious_removal_and_outside_radius(self):
+        event = LifecycleEvent("example", "resolved", None, self.old, True)
+        title, body = incident_text(event, "Home")
+        self.assertEqual(title, "No longer listed · Example Valley")
+        self.assertIn("Ridge Road", body)
+        self.assertIn("not an all-clear", body)
+        self.assertNotIn("snapshots", body)
+        self.assertTrue(routine_follow_up(event))
+        outside = LifecycleEvent("example", "left_radius", self.fire, self.old, True)
+        self.assertIn("Still listed", incident_text(outside, "Home")[1])
+        urgent = dict(self.old, warning_level="Emergency Warning")
+        self.assertFalse(
+            routine_follow_up(LifecycleEvent("example", "resolved", None, urgent))
+        )
+
+    def test_warning_area_and_long_addresses(self):
+        event = self.update(
+            title="A35, VERY LONG EXAMPLE VALLEY DISTRICT",
+            within_warning_area=True,
+            control_status="Under control",
+        )
+        title, body = incident_text(event, "Home")
+        self.assertEqual(title, "Advice")
+        self.assertIn("A35, Very Long Example Valley District", body)
+        self.assertIn("Home is inside the warning area", body)
+        self.assertNotIn("38.1", body)
+        self.assertFalse(routine_follow_up(event))
+        boundary = self.update(distance_to_warning_area_km=4.5)
+        self.assertIn("Warning boundary 4.5 km", incident_text(boundary, "Home")[1])
+
+    def test_no_routine_filter_on_worsening_or_new_event(self):
+        self.assertFalse(
+            routine_follow_up(self.update(control_status="Out of control"))
+        )
+        self.assertFalse(routine_follow_up(LifecycleEvent("example", "new", self.fire)))
+        self.assertFalse(
+            routine_follow_up(
+                LifecycleEvent("example", "escalated", self.fire, self.old)
+            )
+        )
+        test = LifecycleEvent("example", "test", self.fire)
+        self.assertTrue(incident_text(test, "Home")[0].startswith("TEST"))
 
 
 class IncidentModelTests(unittest.TestCase):

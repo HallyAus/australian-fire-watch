@@ -37,7 +37,7 @@ function environment() {
   });
   function load() {
     vm.runInContext(`(() => { ${source}\nglobalThis.recover = recoverFailedFireWatchCards;
-      globalThis.cameraHelpers = { extraMapMarkers, normalizeModel, deriveHero, renderBadges, renderHealth, resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
+      globalThis.cameraHelpers = { renderDelivery, localClock, extraMapMarkers, normalizeModel, deriveHero, renderBadges, renderHealth, resolveCameraSites, normalizeIncident, renderIncidentCameras, renderCameraNetwork, renderCompactBomAttribution, resolveDisplayOptions }; })()`, context);
   }
   load();
   return { context, document, intervals, listeners, load,
@@ -273,4 +273,25 @@ test('an out-of-radius warning is labelled in context', () => {
   }}};
   assert.equal(deriveHero(normalizeModel({states},{entity:'sensor.fixture'})).title,
     'Advice outside alert radius');
+});
+
+test('forecast reminders show local time and distinguish waiting from failure', () => {
+  const { renderDelivery, localClock } = environment().context.cameraHelpers;
+  assert.equal(localClock('00:00'), '12:00 am');
+  assert.equal(localClock('13:30:00'), '1:30 pm');
+  assert.equal(localClock('25:05'), '');
+  const delivery = {forecast_time:'09:00:00', forecast_dates:['2026-12-09'],
+    time_zone:'Australia/Sydney', pending_count:1, scheduled_count:1};
+  const draw = () => renderDelivery({ delivery, alertAssignment:{count:1}, deliveryOpen:true });
+  assert.match(draw(), /Forecast pending · 9:00 am/);
+  assert.match(draw(), /class="delivery" open/);
+  assert.doesNotMatch(draw(), /data-problem/);
+  delivery.last_error = 'sensitive failure <script>';
+  assert.match(draw(), /Delivery problem/);
+  assert.doesNotMatch(draw(), /sensitive failure/);
+  delete delivery.last_error;
+  delivery.forecast_time = '00:00:00';
+  assert.match(draw(), /Forecasts sent immediately/);
+  delete delivery.forecast_time;
+  assert.doesNotMatch(draw(), /Morning reminders|Forecast pending/);
 });

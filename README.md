@@ -42,7 +42,7 @@ updated. The sidebar dashboard and reusable card come with the integration.
 > this source revision. Check the [release notes](https://github.com/HallyAus/australian-fire-watch/releases)
 > for your installed version before relying on those features.
 
-![Australian Fire Watch dashboard with demonstration incidents, map and feed health](docs/images/dashboard-desktop.png)
+![Desktop dashboard with a sample Advice warning, priority incident and pending morning forecast](docs/images/overview-desktop.png)
 
 ## Install with HACS
 
@@ -112,7 +112,7 @@ A coordinator log line reporting success only means the update cycle finished.
 | Stale or unavailable | Treat visible records as historical. Use official sources. Check the failing source's timestamp and error. |
 | `not_modified` | The publisher revalidated cached data. A frozen SA issue time still prevents a current assessment. |
 | No SA bans or FBI | Check the installed version and district. Check `sa_danger` separately from `sa_cap`. |
-| No phone alert | Check recipient type, radius, initial baseline, quiet hours and the **Notification delivery problem** sensor. |
+| No phone alert | Check recipient type, radius, initial baseline, [morning reminders](#morning-forecast-reminders), quiet hours and the **Notification delivery problem** sensor. |
 | Wrong or missing card | Select the correct **Status** sensor explicitly. Reload the browser after upgrading the integration. |
 
 When reporting a problem, include the Home Assistant and integration versions,
@@ -123,6 +123,15 @@ the entire Status sensor or a private dashboard screenshot.
 ## Dashboard and card
 
 The integration registers `/australian-fire-watch` as its sidebar dashboard.
+The full view places the official warning and priority incident side by side
+on wide screens and stacks them on phones. Check the four figures below for
+today's danger, the ban status, tomorrow's outlook and incidents in range.
+
+Expand **Notifications** for pending forecast dates, local reminder time,
+quiet hours, direct recipients and the last request Home Assistant accepted.
+The settings link opens the integration page. Select the relevant location
+if you monitor several zones.
+
 Use this YAML to add the full card to another dashboard.
 
     type: custom:australian-fire-watch-card
@@ -179,14 +188,20 @@ The [dashboard strategy](examples/fire-season.yaml) supports a dedicated view.
 
 ## Screenshots
 
-The desktop example above and these mobile examples use synthetic data. Map data
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-Available notification buttons depend on the recipient and camera match.
+These previews use fictional incidents. The [compact Home card](docs/images/overview-compact.png)
+uses the same notification settings as the full dashboard. The examples show
+the wording Fire Watch generates. Your phone controls the layout, grouping
+and truncation. Available buttons depend on the recipient and camera match.
 
 <p align="center">
-  <img src="docs/images/dashboard-mobile.png" width="42%" alt="Mobile dashboard with synthetic incidents">
-  <img src="docs/images/notification-mobile.png" width="42%" alt="Example mobile notification with incident actions">
+  <img src="docs/images/overview-phone.png" width="42%" alt="Mobile dashboard with synthetic incidents">
+  <img src="docs/images/notification-examples.png" width="42%" alt="Sample wording for a control change, removal and escalation">
 </p>
+
+Earlier examples show the [desktop map](docs/images/dashboard-desktop.png),
+[mobile dashboard](docs/images/dashboard-mobile.png) and
+[phone actions](docs/images/notification-mobile.png). Map data
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Jurisdictions and official data
 
@@ -246,7 +261,7 @@ NSW uses several products to assess incidents and district forecasts.
 | Official warning in alert radius | On for a qualifying warning, unavailable when absence cannot be assessed |
 | Fire danger today and Total Fire Ban today | District rating and declaration, with additional fields on the rating sensor |
 | Feed health and Feed problem | Source status, timestamps and errors |
-| Notification delivery problem | Pending or failed delivery |
+| Notification delivery problem | Overdue or failed delivery |
 | Dynamic geo-location entities | Mapped incidents and planned burns |
 
 For automations, handle `unknown` and `unavailable` explicitly. Keep official
@@ -276,7 +291,7 @@ change, then delivered separately to each configured recipient. Transient failur
 are retried every 30 seconds with bounded backoff. A newer incident update replaces
 an older pending message. Undelivered messages expire 15 minutes after the first
 scheduled attempt or at the publisher's earlier expiry. The **Notification delivery problem** binary sensor
-exposes failures and pending delivery. Successful delivery means the Home Assistant
+flags failed or overdue attempts. A routine message waiting for its scheduled time stays off. Successful delivery means the Home Assistant
 notify action accepted the request, not confirmation that a phone displayed it.
 A restart after delivery but before the acknowledgement is saved can replay a
 message. Stable notification tags limit duplicate notifications.
@@ -284,6 +299,58 @@ message. Stable notification tags limit duplicate notifications.
 Emergency Warning updates cannot be silenced by acknowledgement or snooze.
 Android and iOS notification priorities are derived from the official warning
 level. Test alerts are clearly labelled and never use the critical path.
+
+### Fewer incident notifications
+
+Fire Watch puts the warning level and locality in the title when they fit.
+The next line identifies the road and distance, or tells you when the monitored
+point is inside a warning area. A control change can say **Now under control**
+while the official warning remains **Advice**. **No longer listed** means the
+incident was absent from two complete updates. Check the official map before
+drawing conclusions about current conditions.
+
+For fewer follow-ups, enable **Fewer routine incident notifications** in the
+integration options or set `reduce_routine_updates: true` in YAML. This is
+off by default. For Advice and lower-level incidents outside a known warning
+area, the option skips removal and out-of-range notices, plus updates where
+the only change is an improvement to **Under control**. It preserves new alerts,
+escalations, changes of instructions and Watch and Act or Emergency Warning
+updates. The dashboard still tracks muted incidents.
+
+The optional blueprint uses the same short messages. Reimport the updated
+blueprint if you use it for delivery. Custom event automations should respect
+`notification_allowed` and can use `notification_title` and
+`notification_message` on incident events.
+
+### Morning forecast reminders
+
+NSW entries wait until **9 am in Home Assistant's time zone** for two kinds
+of overnight reminders. The dashboard and sensors still update as soon as
+the data arrives. There is no daily message when nothing qualifies.
+
+| Overnight change | When Fire Watch raises the alert |
+| --- | --- |
+| First High forecast for a date with no ban and no previous known rating | First current district update at or after 9 am |
+| An already announced ban moves from tomorrow to today with the same district and rating | Same morning check, at normal priority |
+| New ban, first ban after a silent baseline, known delivery problem on rollover, worsening rating or Catastrophic danger | Immediately on detection |
+| Incident warning | Unaffected by the forecast schedule |
+
+Open **Settings > Devices & services > Australian Fire Watch > Configure**
+and set **NSW morning forecast reminders**. For YAML imports, use
+`forecast_delivery_time: "09:00:00"` on the NSW entry. Set the time to **00:00**
+to turn off the hold. Existing entries use 9 am unless you select another time.
+
+For example, a forecast received at 12:12 am can arrive at 9:03 am if that is
+the first successful refresh after 9. Fire Watch checks the rating and ban
+again, drops withdrawn High forecasts and skips reminders left over from
+an earlier day. A restart preserves the queue. A failed refresh cannot release
+a reminder. Each forecast date gets its own notification.
+
+The same timing applies to danger events on `australian_fire_watch_alert`.
+Released reminders carry `morning_reminder: true` and normal delivery priority.
+Separate automations triggered directly by sensor state can still run overnight.
+
+### Quiet hours and automations
 
 Optional quiet hours can defer normal-priority updates, de-escalations,
 out-of-radius notices, and feed resolutions until a sensible local time. They

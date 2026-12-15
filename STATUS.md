@@ -1,5 +1,19 @@
 # Australian Fire Watch status
 
+## Unreleased dashboard and notification changes, 16 December 2026
+
+- Add a 9 am local default for overnight NSW High forecasts with no prior
+  rating or ban, and unchanged ban reminders after a previous announcement.
+  The first current district poll rechecks each pending date after a restart.
+  New bans, actual increases, Catastrophic danger and warning alerts bypass it.
+- Shorten incident titles and show the road, proximity and change in the
+  body. Add optional filtering for low-priority closures and control-only
+  improvements. Use the same wording in the assigned-alert blueprint.
+- Separate planned waits from delivery failures. Show scheduling, recipients,
+  acceptance and retry status on both the compact card and the full dashboard.
+- Refresh the phone and desktop layouts and include synthetic previews in
+  the [dashboard guide](README.md#dashboard-and-card).
+
 ## Unreleased source review, 15 December 2026
 
 The public v1.4.0 tag and the 1.4.1 development baseline both use the retired

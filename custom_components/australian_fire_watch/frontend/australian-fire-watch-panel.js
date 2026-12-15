@@ -786,6 +786,7 @@ const normalizeModel = (hass, config = {}) => {
         link: safeUrl(warning?.link, DEFAULT_BOM_URL),
       }),
     ),
+    delivery: attributes.notification_delivery || {},
     alertAssignment: (() => {
       const targets = asArray(
         firstPresent(
@@ -863,6 +864,11 @@ const normalizeModel = (hass, config = {}) => {
 
 const icon = (name) => {
   const paths = {
+    bell: '<path d="M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v3l-2 3v1h18v-1l-2-3v-3a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2Zm-2.8 18a3 3 0 0 0 5.6 0Z"/>',
+    sun: '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>',
+    ban: '<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></g>',
+    calendar: '<path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 2v6m10-6v6M3 11h18" fill="none" stroke="currentColor" stroke-width="2"/>',
+    pin: '<g fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></g>',
     fire: '<path d="M12.7 2.2c.4 3-1.5 4.2-2.8 5.8-1.2 1.4-2.2 3-1.4 5.1.3.8.9 1.5 1.7 2-.2-1.5.6-3 1.8-3.9-.1 1.8 1.6 2.8 2.2 4.2.8-.6 1.4-1.4 1.7-2.4.7-2.2-.4-4.3-3.2-6.5.2 1.6-.3 2.7-1.1 3.5.1-2.4-1-4.7 1.1-7.8ZM12 22a7 7 0 0 1-7-7c0-3.2 1.8-5.6 4-8 0 2 .4 3.3 1.1 4.1.1-2.6 1.4-4.7 3.9-6.7-.1 2.4 1.4 3.8 2.7 5.4 1.2 1.5 2.3 3.1 2.3 5.2a7 7 0 0 1-7 7Z"/>',
     warning:
       '<path d="M12 2 1 21h22L12 2Zm0 6.2c.6 0 1 .4 1 1v5.1a1 1 0 0 1-2 0V9.2c0-.6.4-1 1-1Zm0 9.7a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z"/>',
@@ -1572,6 +1578,111 @@ const STYLES = `
     .compact-actions { align-items: stretch; flex-direction: column; }
   }
 
+  /* Status and the matching incident share a row when the card is wide. */
+  .app-shell, .compact-shell { container-type: inline-size; }
+  .brief-top { display: grid; min-width: 0; }
+  .brief-top > * { min-width: 0; }
+  .brief-status, .compact-status {
+    --accent: #8ed6ff;
+    background: linear-gradient(112deg, #142637, #1c3950);
+    border-left: 4px solid var(--accent);
+  }
+  .brief-status.severity-advice, .compact-status.severity-advice {
+    --accent: #ffdc58;
+    background: linear-gradient(112deg, #172332 15%, #353529);
+  }
+  .brief-status.severity-watch, .compact-status.severity-watch { --accent:#ffbb82; background:linear-gradient(112deg,#642909,#913912); }
+  .brief-status.severity-emergency, .compact-status.severity-emergency { --accent:#fff; }
+  .brief-status.severity-unknown, .compact-status.severity-unknown { --accent:#cfdee9; }
+  .brief-status { display:flex; flex-direction:column; justify-content:center; padding:18px; }
+  .brief-status::after { content:none; }
+  .terrain { position:absolute; inset:0 0 0 auto; width:70%; height:100%; fill:none; stroke:var(--accent); opacity:.16; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000); }
+  .brief-heading { align-items:center; gap:14px; }
+  .brief-heading>div { min-width:0; }
+  .brief-heading h2 { color:var(--accent); letter-spacing:-.035em; font-size:clamp(1.55rem,6cqi,2.35rem); line-height:1.1; font-weight:750; overflow-wrap:anywhere; }
+  .brief-heading .eyebrow { font-size:.65rem; letter-spacing:.14em; color:#fff; opacity:.85; }
+  .brief-heading .hero-icon, .compact-title-row .hero-icon { border:none; color:#12202c; background:var(--accent); border-radius:14px; }
+  .brief-action { font-weight:600; line-height:1.4; margin-top:6px; }
+  .brief-summary { font-size:.875rem; line-height:1.45; }
+  .brief-freshness { font-weight:550; margin-top:14px; }
+  .brief-response { display:flex; flex-direction:column; justify-content:center; padding:15px; }
+  .brief-priority { border:none; padding:0; }
+  .brief-priority h3 { font-size:1.1rem; line-height:1.25; margin:6px 0; }
+  .brief-priority-header .eyebrow, .brief-fact span { font-weight:700; font-size:.66rem; }
+  .brief-distance { font-size:.85rem; font-variant-numeric:tabular-nums; }
+  .brief-response .brief-controls { margin-top:12px; padding:0; gap:6px; align-items:center; }
+  .brief-response .brief-controls > :is(.button,.button-link) { padding:8px; font-size:.85rem; font-weight:650; flex:1 1 120px; gap:5px; border-radius:10px; }
+  .brief-controls > .button-link:not(.critical) { background:#1763ac; color:#fff; border-color:transparent; }
+  .brief-alert-options { flex:1 1 100%; border:0; }
+  .brief-alert-options > summary, .map-legend > summary { display:flex; gap:6px; justify-content:flex-start; font-weight:600; font-size:.8rem; min-height:40px; list-style:none; }
+  .brief-alert-options .icon, .map-legend .icon { width:16px; height:16px; }
+  .brief-alert-options[open] summary .icon:last-child, .map-legend[open] summary .icon, .delivery[open] .drawer-chevron { transform:rotate(180deg); }
+  .brief-facts { border-top:1px solid var(--fw-border); }
+  .brief-fact { padding:14px 16px; min-width:0; }
+  .brief-fact span { display:flex; align-items:center; gap:6px; letter-spacing:.04em; }
+  .brief-fact .icon { width:17px; height:17px; color:var(--fw-muted); }
+  .brief-fact strong { font-size:1.18rem; margin:6px 0 3px; font-weight:720; }
+  .brief-fact small { font-size:.8rem; }
+  .brief-fact[class*="rating-"] strong::before { content:""; display:inline-block; width:.54em; height:.54em; border-radius:50%; margin-right:.42em; vertical-align:.09em; background:var(--dot,#91a3b2); }
+  .brief-fact.rating-moderate { --dot:#64bad7; }
+  .brief-fact.rating-high { --dot:#efbc19; }
+  .brief-fact.rating-extreme { --dot:#f27e35; }
+  .brief-fact.rating-catastrophic { --dot:#e32b32; }
+  .brief-facts .brief-fact strong, .compact-danger .compact-metric strong { color:var(--primary-text-color,#ecf2f8); }
+  .brief-warning-line { font-weight:600; padding:10px 16px; border-top:1px solid var(--fw-border); }
+  .brief-warning-line .icon { color:currentColor; }
+
+  .delivery { background:var(--fw-surface); border:1px solid var(--fw-border); border-radius:15px; margin:0 0 12px; overflow:hidden; }
+  .delivery > summary { display:grid; grid-template-columns:auto 1fr auto auto; gap:12px; list-style:none; align-items:center; padding:12px 16px; min-height:56px; }
+  .delivery-icon { display:grid; place-items:center; background:color-mix(in srgb,#50acf6 14%,transparent); width:34px; height:34px; border-radius:11px; }
+  .delivery-icon .icon { width:18px; }
+  .delivery[data-problem] { border-color:#ed993a; }
+  .delivery[data-problem] .delivery-icon { background: #f7bb5c; color:#311e09; }
+  .delivery-summary { color:var(--fw-muted); font-size:.86rem; font-weight:550; }
+  .delivery-title { font-size:.98rem; font-weight:680; }
+  .delivery-body { border-top:1px solid var(--fw-border); padding:16px; font-size:.9rem; }
+  .delivery-body p { margin-bottom:8px; overflow-wrap:anywhere; }
+  .delivery-body strong { white-space:nowrap; }
+  .delivery-body [role=alert] { font-weight:650; }
+  .delivery dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:12px; }
+  .delivery dt { font-size:.78rem; color:var(--fw-muted); }
+  .delivery dd { margin:2px 0; font-size:.88rem; font-weight:650; }
+  .compact-card .delivery { margin:10px; }
+  .compact-status { position:relative; overflow:hidden; }
+  .compact-title-row h2 { color:var(--accent); letter-spacing:-.02em; overflow-wrap:anywhere; }
+  .compact-title-row p { font-weight:600; }
+  @container (min-width: 810px) {
+    .brief-top { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+    .brief-status { padding:24px; }
+    .brief-response { padding:18px 22px 12px; }
+    .brief-heading .hero-icon { width:52px; height:52px; }
+    .brief-fact { padding:15px 22px; }
+  }
+  @container (max-width: 809px) {
+    .operations-grid { grid-template-columns:minmax(0,1fr); }
+    .brief-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .brief-facts .brief-fact:nth-child(2n) { border-right:none; }
+    .brief-fact:nth-child(-n + 2) { border-bottom:1px solid var(--fw-border); }
+    .brief-fact { padding:12px; }
+    .brief-fact span { font-size:.63rem; }
+    .brief-fact strong { font-size:1.05rem; }
+    .brief-heading .hero-icon { width:36px; height:36px; }
+  }
+  @container (max-width: 520px) {
+    .delivery > summary { grid-template-columns:auto 1fr auto; gap:1px 10px; padding:10px 12px; }
+    .delivery-icon { grid-row:span 2; }
+    .delivery-summary { grid-column:2; font-size:.79rem; }
+    .delivery .drawer-chevron { grid-column:3; grid-row:1 / 3; }
+    .brief-status { padding:14px; }
+    .brief-response { padding:12px 14px 6px; }
+    .brief-alert-options > summary { min-height:44px; }
+    .compact-kicker-row { flex-wrap:wrap; }
+  }
+  @container (max-width: 359px) {
+    .brief-fact span { font-size:.61rem; letter-spacing:0; }
+    .brief-fact .icon { display:none; }
+    .brief-response .brief-controls > :is(.button,.button-link) { font-size:.78rem; padding-inline:4px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
   }
@@ -1903,7 +2014,7 @@ const renderHeroControls = (model, hero, busy) => {
   const warning = warningKey(model.officialWarning);
   const controls = [
     `<a class="button-link ${warning === "emergency_warning" ? "critical" : ""}" href="${escapeHtml(
-      model.feed.officialUrl,
+      incident?.officialUrl || model.feed.officialUrl,
     )}" target="_blank" rel="noopener noreferrer">Official source ${icon("external")}</a>`,
   ];
   let reminderOptions = "";
@@ -1921,7 +2032,7 @@ const renderHeroControls = (model, hero, busy) => {
           : [30, 60, 120];
       reminderOptions = `
         <details class="brief-alert-options">
-          <summary>Reminder options</summary>
+          <summary>${icon("clock")} Snooze updates ${icon("chevron")}</summary>
           <div class="snooze-controls">
             <label>
               <span class="eyebrow">Snooze reminders</span>
@@ -1977,8 +2088,63 @@ const renderHero = (model, busy) => {
   `;
 };
 
+const localClock = (value) => {
+  const parts = /^(\d\d?):(\d\d)(?::(\d\d))?$/.exec(String(value));
+  if (!parts || +parts[1] > 23 || +parts[2] > 59 || +parts[3] > 59) return "";
+  const h = Number(parts[1]);
+  return `${h % 12 || 12}:${parts[2]}${+parts[3] ? ":" + parts[3] : ""} ${h < 12 ? "am" : "pm"}`;
+};
+
+const renderDelivery = (model) => {
+  const delivery = model.delivery || {};
+  const clock = localClock(delivery.forecast_time);
+  const immediate = clock === "12:00 am";
+  const dates = asArray(delivery.forecast_dates).map((date) => {
+    const day = new Date(String(date) + "T00:00:00Z");
+    return Number.isFinite(day.getTime())
+      ? day.toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" })
+      : "Unknown date";
+  });
+  const assigned = model.alertAssignment.count;
+  const start = localClock(delivery.quiet_start);
+  const end = localClock(delivery.quiet_end);
+  const quiet = delivery.quiet_hours && start && end && start !== end;
+  const scheduled = asNumber(delivery.scheduled_count) ?? 0;
+  const outstanding = Math.max(0, (asNumber(delivery.pending_count) ?? 0) - scheduled);
+  const problem = Boolean(delivery.last_error || outstanding);
+  const next = clock && !immediate ? clock : "";
+  const label = problem ? "Delivery problem" : model.alertAssignment.configured === false ? "No direct recipients" : dates.length && next
+    ? "Forecast pending · " + next
+    : next ? "Morning reminders · " + next : immediate ? "Forecasts sent immediately"
+    : assigned ? assigned + " direct recipient" + (assigned === 1 ? "" : "s") : "Notification settings";
+  const last = parseDate(delivery.last_successful_delivery);
+  const detail = [
+    ["Direct recipients", assigned || (model.alertAssignment.configured ? "Configured" : "None configured")],
+    ["Routine quiet hours", quiet ? start + " to " + end : "Off"],
+    ["Last accepted by HA", last ? formatRelative(last) : "No record"],
+    [scheduled && !outstanding ? "Waiting for quiet hours to end" : "Delivery retries", outstanding || scheduled || "None"],
+  ];
+  return `
+    <details class="delivery" ${model.deliveryOpen ? "open" : ""} ${problem ? 'data-problem' : ''}>
+      <summary><span class="delivery-icon">${icon(problem ? "warning" : "bell")}</span>
+        <span class="delivery-title">Notifications</span>
+        <span class="delivery-summary" role="status">${escapeHtml(label)}</span>
+        <span class="drawer-chevron">${icon("chevron")}</span>
+      </summary>
+      <div class="delivery-body">
+        ${problem ? '<p role="alert">Delivery needs attention. Check the delivery problem sensor and recipient settings.</p>' : ""}
+        ${next ? `<p>Overnight High forecasts and repeat ban reminders wait for the first current update at or after <strong>${next}</strong> (${escapeHtml(delivery.time_zone || "Home Assistant local time")}).</p>` : ""}
+        ${dates.length ? `<p>Pending forecast${dates.length === 1 ? "" : "s"} · ${escapeHtml(dates.join(" and "))}</p>` : ""}
+        ${next || quiet ? "<p>Incident warnings, new bans and worsening conditions bypass this schedule.</p>" : ""}
+        ${delivery.reduce_routine_updates ? "<p>Fewer routine updates enabled. Low-level removals and control-only improvements are muted.</p>" : ""}
+        <dl>${detail.map(([key, value]) => `<div><dt>${key}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
+        <a class="button-link" href="/config/integrations/integration/australian_fire_watch">Notification settings ${icon("external")}</a>
+      </div>
+    </details>`;
+};
+
 const renderCommandNav = (model, title) => {
-  const feedLabel = model.feed.stale ? "Delayed" : "Live";
+  const feedLabel = model.feed.stale ? "Delayed" : model.feed.partial ? "Partial" : "Live";
   return `
     <nav class="command-nav" aria-label="Command centre navigation">
       <a class="home-exit" href="/lovelace/default_view" aria-label="Return to Home dashboard">
@@ -1988,7 +2154,7 @@ const renderCommandNav = (model, title) => {
         <span>${escapeHtml(title || model.integrationName || "Australian Fire Watch")}</span>
         <strong>${escapeHtml(model.locationName)}</strong>
       </div>
-      <span class="nav-feed-status ${model.feed.stale ? "delayed" : ""}" title="${escapeHtml(
+      <span class="nav-feed-status ${model.feed.stale || model.feed.partial ? "delayed" : ""}" title="${escapeHtml(
         model.feed.lastSuccessfulUpdate
           ? `Last update ${formatAbsolute(model.feed.lastSuccessfulUpdate)}`
           : "Last update time unavailable",
@@ -1996,6 +2162,10 @@ const renderCommandNav = (model, title) => {
     </nav>
   `;
 };
+
+const terrain = `<svg class="terrain" aria-hidden="true" viewBox="0 0 340 220" preserveAspectRatio="xMaxYMid slice">
+          ${Array.from({length: 20}, (_, i) => `<path transform="translate(${i * 7},${i * 4})" d="M-22 243C12 133 110 211 118 119S205 88 233 17S285-64 370-78"/>`).join("")}
+        </svg>`;
 
 const renderCommandBrief = (model, busy) => {
   const hero = deriveHero(model);
@@ -2009,8 +2179,8 @@ const renderCommandBrief = (model, busy) => {
     model.today.totalFireBan === true
       ? '<strong class="ban-declared">Declared</strong>'
       : model.today.totalFireBan === false
-        ? "Not declared"
-        : "Not supplied";
+        ? "<strong>Not declared</strong>"
+        : "<strong>Unknown</strong>";
   const tomorrowBan =
     model.tomorrow.totalFireBan === true
       ? "Total Fire Ban"
@@ -2044,11 +2214,10 @@ const renderCommandBrief = (model, busy) => {
           <span class="eyebrow">Priority incident</span>
           <span class="brief-distance">${escapeHtml(formatDistance(incident.distanceKm))}</span>
         </div>
-        ${renderBadges(incident)}
         <h3 id="brief-priority-heading">${escapeHtml(incident.title)}</h3>
-        <p>${escapeHtml(incident.type)}</p>
+        ${renderBadges(incident)}
         <div class="brief-priority-meta">
-          <span>${escapeHtml(updated)}</span>
+          <span>${escapeHtml(incident.type)} · ${escapeHtml(updated)}</span>
         </div>
         ${renderIncidentCameras(incident)}
       </article>
@@ -2068,13 +2237,15 @@ const renderCommandBrief = (model, busy) => {
 
   return `
     <section class="command-brief" aria-labelledby="fire-watch-status">
+      <div class="brief-top">
       <div class="brief-status ${hero.severity}">
+        ${terrain}
         <div class="brief-heading">
           <span class="hero-icon">${icon(
             hero.severity === "severity-emergency" ? "warning" : "fire",
           )}</span>
           <div>
-            <span class="eyebrow">What you need to know now</span>
+            <span class="eyebrow">${hero.hasOfficialWarning ? "Official warning" : "Location update"}</span>
             <h2 id="fire-watch-status">${escapeHtml(hero.title)}</h2>
             <p class="brief-action">${escapeHtml(hero.action)}</p>
           </div>
@@ -2087,24 +2258,29 @@ const renderCommandBrief = (model, busy) => {
         }</span>
       </div>
 
+      <div class="brief-response">
+        ${priority}
+        ${renderHeroControls(model, hero, busy)}
+      </div>
+      </div>
       <div class="brief-facts" aria-label="Fire conditions at a glance">
         <div class="brief-fact rating-${ratingKey(model.today.rating)}">
-          <span>Today</span>
+          <span>${icon("sun")} Fire danger today</span>
           <strong>${escapeHtml(todayRating)}</strong>
           <small>${escapeHtml(todayFbi)}</small>
         </div>
         <div class="brief-fact">
-          <span>Total Fire Ban today</span>
+          <span>${icon("ban")} Total Fire Ban</span>
           ${todayBan}
-          <small>${model.today.totalFireBan === true ? "Restrictions apply" : "Check for changes"}</small>
+          <small>${model.today.totalFireBan === true ? "Restrictions apply today" : model.today.totalFireBan === false ? "Today" : "Check official sources"}</small>
         </div>
         <div class="brief-fact rating-${ratingKey(model.tomorrow.rating)}">
-          <span>Tomorrow</span>
+          <span>${icon("calendar")} Tomorrow</span>
           <strong>${escapeHtml(tomorrowRating)}</strong>
           <small>${escapeHtml(tomorrowBan)}</small>
         </div>
         <div class="brief-fact">
-          <span>Incidents in radius</span>
+          <span>${icon("pin")} Incidents in radius</span>
           <strong>${model.incidentCount}</strong>
           <small>${escapeHtml(incidentSubline)}</small>
         </div>
@@ -2117,8 +2293,6 @@ const renderCommandBrief = (model, busy) => {
             )}</span></div>`
           : ""
       }
-      ${priority}
-      ${renderHeroControls(model, hero, busy)}
     </section>
   `;
 };
@@ -2197,6 +2371,7 @@ const renderCompact = (model, title, showMap = false) => {
     <main class="compact-shell">
       <article class="compact-card" aria-labelledby="compact-status-heading">
         <header class="compact-status ${hero.severity}">
+          ${terrain}
           <div class="compact-kicker-row">
             <span class="eyebrow">${escapeHtml(title || model.integrationName || "Australian Fire Watch")}</span>
             <span class="compact-freshness" title="${escapeHtml(
@@ -2223,7 +2398,7 @@ const renderCompact = (model, title, showMap = false) => {
           <div class="compact-metric">
             <span>Total Fire Ban today</span>
             ${fireBan}
-            <small>${model.today.totalFireBan === true ? "Restrictions apply" : "Check for changes"}</small>
+            <small>${model.today.totalFireBan === true ? "Restrictions apply today" : model.today.totalFireBan === false ? "Today" : "Check official sources"}</small>
           </div>
           <div class="compact-metric rating-${ratingKey(model.tomorrow.rating)}">
             <span>Tomorrow</span>
@@ -2238,6 +2413,7 @@ const renderCompact = (model, title, showMap = false) => {
         </section>
 
         ${priority}
+        ${renderDelivery(model)}
         ${showMap ? renderCompactMap(model) : ""}
         ${renderCameraNetwork(model)}
         ${
@@ -2253,7 +2429,7 @@ const renderCompact = (model, title, showMap = false) => {
             "external",
           )}</a>
         </nav>
-        <p class="compact-disclaimer">Supplementary only — keep official emergency alerts enabled.</p>
+        <p class="compact-disclaimer">Keep official emergency alerts enabled.</p>
         <footer class="compact-source-footer">
         <p class="compact-attribution"><a href="${escapeHtml(
           model.feed.officialUrl,
@@ -2392,7 +2568,7 @@ const renderIncidentList = (model, showAll) => {
         <h2 id="incidents-heading">Current incidents</h2>
         <span class="badge meta">${model.incidentCount}</span>
       </div>
-      <p class="subtle small">Nearest first. The decision brief above keeps the highest official warning prominent even when it is farther away.</p>
+      <p class="subtle small">Nearest first · distances from the monitored point.</p>
       ${publisherHiddenCount ? `<p class="subtle small">Showing the ${model.incidents.length} nearest incidents of ${model.incidentCount}; use the official source for the complete live set.</p>` : ""}
       ${body}
       ${showAllButton ? `<div class="incident-actions">${showAllButton}</div>` : ""}
@@ -2436,6 +2612,7 @@ const renderMapFallback = (
 `;
 
 const renderMapKey = () => `
+  <details class="map-legend"><summary>Map key ${icon("chevron")}</summary>
   <div class="map-key" aria-label="Map marker legend">
     <strong>Event</strong>
     <span><ha-icon icon="mdi:pine-tree-fire"></ha-icon>Bush / vegetation</span>
@@ -2448,7 +2625,7 @@ const renderMapKey = () => `
     <span><i class="map-key-dot advice"></i>Advice</span>
     <span><i class="map-key-dot planned"></i>Planned</span>
     <span><i class="map-key-dot unclassified"></i>Unclassified</span>
-  </div>
+  </div></details>
 `;
 
 const renderCompactMap = (model) => `
@@ -2552,7 +2729,7 @@ const renderHealth = (model, busy) => {
           .join(" · ")}</p>
         <details>
           <summary>Test assigned alert delivery</summary>
-          <p class="subtle small">Tests are clearly labelled and use your configured alert automation. They do not create an official warning.</p>
+          <p class="subtle small">These buttons send a real, non-critical test to assigned recipients.</p>
           <div class="test-controls">
             <a class="button-link" href="/config/integrations/integration/australian_fire_watch">Manage alert assignment</a>
             <button class="button" type="button" data-action="test-alert" data-level="advice" ${busy ? "disabled" : ""}>Test Advice</button>
@@ -2733,6 +2910,7 @@ class AustralianFireWatchBase extends HTMLElement {
   _render(force = false, suppliedModel = null) {
     if (!this.isConnected && !force) return;
     const model = suppliedModel || normalizeModel(this._hass, this._config);
+    model.deliveryOpen = this.shadowRoot.querySelector(".delivery")?.open;
     const display = resolveDisplayOptions(this._config);
     const compact = display.compact;
     const token = ++this._renderToken;
@@ -2802,6 +2980,7 @@ class AustralianFireWatchBase extends HTMLElement {
         ${renderCommandNav(model, this._config.title)}
         ${notice}
         ${display.showSummary ? renderCommandBrief(model, this._busy) : ""}
+          ${display.showHealth ? renderDelivery(model) : ""}
         ${display.showMap || display.showIncidents ? `<div class="operations-grid">
           ${display.showMap ? renderMap(model) : ""}
           ${display.showIncidents ? renderIncidentList(model, this._showAllIncidents) : ""}

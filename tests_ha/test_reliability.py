@@ -455,6 +455,11 @@ def test_sa_config_selection():
     values = YAML_ENTRY_SCHEMA(
         {"jurisdictions": ["SA"], "sa_fire_danger_district": "Mid North"}
     )
+    assert _prepare(values)["forecast_delivery_time"] == "09:00:00"
+    custom = YAML_ENTRY_SCHEMA(
+        {"jurisdictions": ["NSW"], "forecast_delivery_time": "10:15:00"}
+    )
+    assert _prepare(custom)["forecast_delivery_time"] == "10:15:00"
     assert _prepare(values)["sa_fire_danger_district"] == "Mid North"
     assert _prepare(values)["fire_danger_district"] == ""
     assert (
@@ -467,3 +472,163 @@ def test_sa_config_selection():
     assert _valid(form)
     assert _prepare(form)["sa_fire_danger_district"] == "Mid North"
     assert _prepare(schema({"jurisdictions": ["SA"]}))["sa_fire_danger_district"] == ""
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {
+            "notify_services": ["notify.fixture_receiver"],
+            "enable_quiet_hours": True,
+            "quiet_end": "07:00:00",
+        }
+    ],
+    indirect=True,
+)
+async def test_overnight_ban_and_forecast_wait_for_current_local_poll(hass, loaded):
+    from custom_components.australian_fire_watch.const import EVENT_ALERT
+
+    zone = dt_util.get_time_zone("Australia/Sydney")
+    instant = datetime(2026, 12, 8, 17, 0, tzinfo=zone)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz)
+
+    loaded._danger_records.clear()
+    loaded._danger_baseline_complete = True
+    ban = {"date": "2026-12-09", "rating": "Extreme", "total_fire_ban": True}
+    loaded._danger = {"district": "Fixture", "tomorrow": ban}
+    received = []
+    unsubscribe = hass.bus.async_listen(EVENT_ALERT, received.append)
+
+    async def poll(current=True):
+        ready = await loaded._async_track_danger_lifecycle(current)
+        await loaded._async_emit_events([], ready)
+        await hass.async_block_till_done()
+
+    with (
+        patch("custom_components.australian_fire_watch.coordinator.datetime", Clock),
+        patch.object(dt_util, "get_time_zone", return_value=zone),
+        patch.object(loaded, "_async_flush_notifications"),
+    ):
+        await poll()
+        assert received.pop().data["delivery_priority"] == "time_sensitive"
+        # Simulate prior service acceptance and a second unchanged poll.
+        loaded._outbox.pending.clear()
+        await poll()
+        instant = datetime(2026, 12, 9, 0, 2, tzinfo=zone)
+        loaded._danger = {
+            "district": "Fixture",
+            "today": ban,
+            "tomorrow": {
+                "date": "2026-12-10",
+                "rating": "Unknown",
+                "total_fire_ban": False,
+            },
+        }
+        await poll()
+        instant = instant.replace(minute=12)
+        loaded._danger["tomorrow"]["rating"] = "High"
+        await poll()
+        saved = json.loads(json.dumps(loaded._persistent_state()))
+        assert len(saved["morning_pending"]) == 2
+        loaded._morning_pending.clear()
+        loaded._restore_persistent_state(saved)
+        instant = instant.replace(hour=8, minute=59)
+        await poll()
+        instant = instant.replace(hour=9, minute=0)
+        await poll(current=False)
+        assert not received and not loaded._outbox.pending
+        instant = instant.replace(minute=3)
+        await poll()
+        await poll()
+        assert len(received) == 2
+        assert all(e.data["morning_reminder"] for e in received)
+        assert all(e.data["delivery_priority"] == "normal" for e in received)
+        assert not loaded._morning_pending
+        pending = list(loaded._outbox.pending.values())
+        assert len(pending) == 2 and not any(item["critical"] for item in pending)
+        assert "Total Fire Ban today" in pending[0]["payload"]["title"]
+        assert "High fire danger tomorrow" in pending[1]["payload"]["title"]
+    unsubscribe()
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"notify_services": ["notify.fixture"], "reduce_routine_updates": True},
+        {"notify_services": ["notify.fixture"]},
+    ],
+    indirect=True,
+)
+async def test_follow_up_filter_and_actual_staged_copy(hass, loaded, entry):
+    from custom_components.australian_fire_watch.model import (
+        LifecycleEvent,
+        incident_snapshot,
+    )
+
+    previous = Incident(
+        "fixture",
+        "RIDGE ROAD, EXAMPLE VALLEY",
+        warning_level="Advice",
+        control_status="Being controlled",
+        distance_km=8.4,
+        direction="N",
+    )
+    current = replace(previous, control_status="Under control")
+    record = incident_snapshot(previous, qualified=True)
+    event = LifecycleEvent("fixture", "updated", current, record, True)
+    removal = LifecycleEvent("fixture", "resolved", None, record, True)
+    reduced = bool(entry.data.get("reduce_routine_updates"))
+    assert loaded._notification_allowed(event) == (not reduced)
+    assert loaded._notification_allowed(removal) == (not reduced)
+    urgent = replace(current, warning_level="Emergency Warning")
+    assert loaded._notification_allowed(
+        replace(event, incident=urgent, lifecycle="escalated")
+    )
+    with patch.object(loaded, "_async_flush_notifications"):
+        await loaded._async_emit_events([event], [])
+        assert bool(loaded._outbox.pending) == (not reduced)
+        if not reduced:
+            payload = next(iter(loaded._outbox.pending.values()))["payload"]
+            assert payload["title"] == "Advice · Example Valley"
+            assert "Now under control." in payload["message"]
+        await loaded._async_emit_events(
+            [replace(event, incident=urgent, lifecycle="escalated")], []
+        )
+        assert len(loaded._outbox.pending) == 1
+        pending = next(iter(loaded._outbox.pending.values()))
+        assert pending["critical"]
+        assert pending["payload"]["title"].startswith("Emergency Warning")
+        assert pending["payload"]["data"]["tag"].endswith("-fixture")
+
+
+async def test_short_incident_copy_in_blueprint(hass):
+    from pathlib import Path
+    import yaml
+    from homeassistant.helpers.template import Template
+
+    path = Path(__file__).parents[1] / "blueprints" / "automation" / "hallyaus"
+    blueprint = yaml.load(
+        (path / "australian_fire_watch_assigned_alerts.yaml").read_text(
+            encoding="utf-8"
+        ),
+        Loader=yaml.BaseLoader,
+    )
+    data = {
+        "notification_title": "No longer listed · Example Valley",
+        "notification_message": "Ridge Road · Last warning was Advice.\\nThis is not an all-clear. Check the official map.",
+        "summary": "Old wording",
+    }
+    for key, field in (
+        ("alert_title", "notification_title"),
+        ("alert_message", "notification_message"),
+    ):
+        template = Template(blueprint["variables"][key], hass)
+        result = template.async_render(
+            {"is_danger": False, "lifecycle": "resolved", "alert_data": data},
+            parse_result=False,
+        )
+        assert result.strip() == data[field]

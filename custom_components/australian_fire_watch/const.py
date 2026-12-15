@@ -51,6 +51,8 @@ CONF_NOTIFY_SERVICES = "notify_services"
 CONF_ENABLE_QUIET_HOURS = "enable_quiet_hours"
 CONF_QUIET_START = "quiet_start"
 CONF_QUIET_END = "quiet_end"
+CONF_REDUCE_FOLLOW_UPS = "reduce_routine_updates"
+CONF_FORECAST_TIME = "forecast_delivery_time"
 CONF_MONITOR_RADIUS = "monitor_radius_km"
 CONF_EMERGENCY_RADIUS = "emergency_radius_km"
 CONF_WATCH_RADIUS = "watch_radius_km"
@@ -73,6 +75,7 @@ DEFAULT_ENABLE_BOM = True
 DEFAULT_ENABLE_QUIET_HOURS = False
 DEFAULT_QUIET_START = "22:00:00"
 DEFAULT_QUIET_END = "07:00:00"
+DEFAULT_FORECAST_TIME = "09:00:00"
 
 
 def jurisdiction_codes(data: Mapping[str, Any]) -> tuple[str, ...]:

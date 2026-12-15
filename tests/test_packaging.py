@@ -98,6 +98,10 @@ class PackagingTests(unittest.TestCase):
     def test_public_readme_assets_and_metrics(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for marker in (
+            "docs/images/overview-desktop.png",
+            "docs/images/overview-phone.png",
+            "docs/images/overview-compact.png",
+            "docs/images/notification-examples.png",
             "docs/images/dashboard-desktop.png",
             "docs/images/dashboard-mobile.png",
             "docs/images/notification-mobile.png",
@@ -109,6 +113,10 @@ class PackagingTests(unittest.TestCase):
                 self.assertIn(marker, readme)
 
         minimum_dimensions = {
+            "overview-desktop.png": (2400, 1450),
+            "overview-phone.png": (780, 2150),
+            "overview-compact.png": (780, 1600),
+            "notification-examples.png": (780, 1150),
             "dashboard-desktop.png": (1800, 2600),
             "dashboard-mobile.png": (1100, 5000),
             "notification-mobile.png": (1100, 2400),

@@ -295,7 +295,9 @@ variables:
       }.get(level, 'Check the official emergency service information.')
     ) }}
   alert_title: >-
-    {% if is_danger and danger.get('total_fire_ban') == true %}
+    {% if not is_danger and alert_data.get('notification_title') %}
+      {{ alert_data.notification_title }}
+    {% elif is_danger and danger.get('total_fire_ban') == true %}
       Total Fire Ban · {{ danger.get('district', location_name) }}
     {% elif is_danger %}
       {{ level_label }} fire danger · {{ danger.get('period', 'published period') }}
@@ -304,14 +306,16 @@ variables:
     {% endif %}
   alert_message: >-
     {% set supplied = alert_data.get('summary', '') %}
-    {% if supplied %}
+    {% if not is_danger and alert_data.get('notification_message') %}
+      {{ alert_data.notification_message }}
+    {% elif supplied %}
       {{ supplied }} {{ recommended_action }}
     {% else %}
       {{ incident_title }} · {{ incident_type }} · {{ control_status }}{% if
       distance_km not in [none, '', 'unknown'] %} · {{ distance_km }} km{% endif %}.
       {{ recommended_action }}
     {% endif %}
-    {% if lifecycle == 'resolved' %} This is not an all-clear; verify with the official emergency service.{% endif %}
+    {% if lifecycle == 'resolved' and not alert_data.get('notification_message') %} This is not an all-clear. Verify with the official emergency service.{% endif %}
   can_ack: "{{ not is_danger and lifecycle not in ['resolved', 'left_radius', 'test'] }}"
   can_snooze: "{{ can_ack and level_rank < 3 }}"
   snooze_minutes: >-

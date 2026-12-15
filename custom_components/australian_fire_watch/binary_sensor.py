@@ -149,7 +149,10 @@ class FireWatchDeliveryProblemBinarySensor(FireWatchBinarySensorBase):
     @property
     def is_on(self) -> bool:
         delivery = self.coordinator.data.get("notification_delivery", {})
-        return bool(delivery.get("pending_count") or delivery.get("last_error"))
+        return bool(
+            delivery.get("last_error")
+            or delivery.get("pending_count", 0) > delivery.get("scheduled_count", 0)
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

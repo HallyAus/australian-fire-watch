@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 from types import ModuleType
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 _PACKAGE = "custom_components.australian_fire_watch"
 if _PACKAGE not in sys.modules:
@@ -411,6 +411,11 @@ class OutboxTests(unittest.IsolatedAsyncioTestCase):
             now=NOW,
             not_before=not_before,
         )
+        with patch(f"{_PACKAGE}.notifications.datetime", wraps=datetime) as clock:
+            clock.now.return_value = NOW
+            self.assertEqual(box.status()["scheduled_count"], 1)
+            clock.now.return_value = not_before
+            self.assertEqual(box.status()["scheduled_count"], 0)
         send = AsyncMock()
         await box.async_flush(send, AsyncMock(), services=("notify.fixture_a",), now=NOW)
         send.assert_not_awaited()
