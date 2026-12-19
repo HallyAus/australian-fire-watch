@@ -14,7 +14,7 @@
   <a href="https://github.com/HallyAus/australian-fire-watch/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/HallyAus/australian-fire-watch/total?label=Release%20downloads"></a>
   <a href="https://github.com/HallyAus/australian-fire-watch/actions/workflows/validate.yml"><img alt="Validation" src="https://img.shields.io/github/actions/workflow/status/HallyAus/australian-fire-watch/validate.yml?branch=main&amp;label=validation"></a>
   <img alt="Minimum Home Assistant version 2025.12" src="https://img.shields.io/badge/Home%20Assistant-2025.12%2B-18BCF2?logo=homeassistant&amp;logoColor=white">
-  <img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-Custom-41BDF5?logo=homeassistantcommunitystore&amp;logoColor=white">
+  <img alt="Listed in the HACS default catalogue" src="https://img.shields.io/badge/HACS-Default%20catalogue-41BDF5?logo=homeassistantcommunitystore&amp;logoColor=white">
 </p>
 
 <p align="center">
@@ -56,16 +56,15 @@ Choose **Integration** if prompted, then install. Check the configuration,
 restart Home Assistant and follow steps 4 to 6 below.
 
 See [Marketplace help](https://www.home-assistant.io/integrations/marketplace/)
-for GitHub connection instructions. The [default catalogue submission](https://github.com/hacs/default/pull/10640)
-is awaiting review. A linked installation will switch to the catalogue automatically
-when the repository is listed.
+for GitHub connection instructions. If the integration does not appear in Marketplace
+search, use **Add from link** as described above.
 
 ## Install with HACS
 
-For installations using HACS, follow these steps.
+Australian Fire Watch is in the [HACS default catalogue](https://github.com/hacs/default/pull/10640).
 
-1. In HACS, open the menu and select **Custom repositories**.
-2. Add `https://github.com/HallyAus/australian-fire-watch` as an **Integration**.
+1. Open HACS and search for **Australian Fire Watch**.
+2. If the listing has not appeared yet, open **Custom repositories** and add `https://github.com/HallyAus/australian-fire-watch` as an **Integration**. Do not add it again if it is already installed.
 3. Download **Australian Fire Watch**, check your Home Assistant configuration and restart Home Assistant.
 4. Go to **Settings → Devices & services → Add integration → Australian Fire Watch**.
 5. Pick your zone and every state or territory within its monitoring radius. Select the relevant fire district if available.
