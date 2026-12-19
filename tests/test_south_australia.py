@@ -98,6 +98,30 @@ class CfsTests(unittest.TestCase):
             parse(entry("Incident", POINT, kind="Structure Fire")).incidents
         )
 
+    def test_updated_msg_type_is_accepted(self):
+        for msg_type in ("Update", "Updated"):
+            with self.subTest(msg_type=msg_type):
+                (record,) = parse(
+                    entry("Advice", POLYGON).replace(
+                        "<msgType>Alert</msgType>", f"<msgType>{msg_type}</msgType>"
+                    )
+                ).incidents
+                self.assertEqual(record.id, "F-261215-0001")
+                self.assertEqual(record.warning_level, "Advice")
+                self.assertTrue(record.is_fire)
+
+    def test_unexpected_msg_type_fails_closed(self):
+        for msg_type in ("Cancel", "Ack", "Error", "Arbitrary"):
+            with (
+                self.subTest(msg_type=msg_type),
+                self.assertRaisesRegex(FeedParseError, "Unexpected SA CAP message type"),
+            ):
+                parse(
+                    entry("Advice", POLYGON).replace(
+                        "<msgType>Alert</msgType>", f"<msgType>{msg_type}</msgType>"
+                    )
+                )
+
     def test_broken_area_cannot_be_a_healthy_empty_product(self):
         for xml in (entry("", POLYGON), entry("Advice", "<polygon>bad</polygon>")):
             with self.assertRaises(FeedParseError):

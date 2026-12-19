@@ -278,7 +278,7 @@ def parse_cap(
         )
         is_fire = _bool(parameters.get("isfire") or fields.get("FIRE"))
         if sa_cfs:
-            if _text(alert, "msgType").casefold() not in {"alert", "update"}:
+            if _text(alert, "msgType").casefold() not in {"alert", "update", "updated"}:
                 raise FeedParseError("Unexpected SA CAP message type")
             # Routine point updates can omit WarningLevel. A warning
             # polygon without its classification cannot confirm absence.
