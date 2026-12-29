@@ -87,6 +87,12 @@ integration registers the frontend automatically.
 | Stale threshold | 45 min | Maximum age before incident data is treated as stale |
 
 Keep the monitoring radius at least as large as the largest alert radius.
+If a selected custom zone disappears or has invalid coordinates, the next poll
+marks the assessment unavailable until the zone recovers. Check the selected
+zone and official sources. A successful download alone cannot confirm that the
+NSW primary CAP distribution or SA CAP feed is current. The separate NSW
+incident polygon feed can remain unchanged between warnings.
+
 The monitored point is the centre of your zone. If a publisher supplies a
 warning polygon, the alert calculation uses distance to the area, including
 zero inside it. A map marker can be much farther away. The native map shows
