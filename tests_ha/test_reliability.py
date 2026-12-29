@@ -117,8 +117,9 @@ async def test_partial_assessment_cannot_publish_no_warning(loaded, feeds):
     assert FireWatchActiveWarningBinarySensor(loaded).is_on is None
 
 
+@pytest.mark.parametrize("nearby_fire", [False, True])
 async def test_first_missing_snapshot_does_not_clear_warning(
-    hass, entry, loaded, feeds
+    hass, entry, loaded, feeds, nearby_fire
 ):
     for name in ("rfs_cap", "rfs_incident_alerts"):
         feeds[name] = snapshot(name, cap("one", "Emergency Warning"))
@@ -126,12 +127,21 @@ async def test_first_missing_snapshot_does_not_clear_warning(
     await loaded.async_refresh()
     for name in ("rfs_cap", "rfs_incident_alerts"):
         feeds[name] = snapshot(name, cap())
-    feeds["rfs_geojson"] = snapshot("rfs_geojson", geo())
+    # An unrelated unclassified fire must not mask the pending warning.
+    nearby = geo("other", "Not Applicable") if nearby_fire else geo()
+    feeds["rfs_geojson"] = snapshot("rfs_geojson", nearby)
+    warning_id = entity_id(hass, entry, "binary_sensor", "active_warning")
     await loaded.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(warning_id).state == "unavailable"
     assert loaded.data["status"] == "unavailable"
     assert loaded.data["last_known_warning_records"][0]["incident_id"] == "one"
     await loaded.async_refresh()
-    assert loaded.data["status"] == "no_current_warning"
+    await hass.async_block_till_done()
+    assert hass.states.get(warning_id).state == "off"
+    assert loaded.data["status"] == (
+        "incident_nearby" if nearby_fire else "no_current_warning"
+    )
     assert loaded.last_events[0].lifecycle == "resolved"
 
 

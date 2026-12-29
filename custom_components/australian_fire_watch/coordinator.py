@@ -1052,8 +1052,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return "watch_and_act"
             if warning == WarningLevel.ADVICE:
                 return "advice"
-            return "incident_nearby"
-        # Do not advertise absence during a partial assessment or while a
+        # A nearby unclassified fire cannot confirm the absence of an official
+        # warning. Do not advertise absence during a partial assessment or while a
         # previously qualifying incident awaits the second healthy snapshot.
         current_ids = {item.id for item in self._incidents}
         if (
@@ -1068,6 +1068,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         ):
             return "unavailable"
+        if qualifying:
+            return "incident_nearby"
         if any(
             incident.distance_km is not None
             and incident.distance_km
