@@ -117,8 +117,9 @@ async def test_partial_assessment_cannot_publish_no_warning(loaded, feeds):
     assert FireWatchActiveWarningBinarySensor(loaded).is_on is None
 
 
+@pytest.mark.parametrize("nearby_fire", [False, True])
 async def test_first_missing_snapshot_does_not_clear_warning(
-    hass, entry, loaded, feeds
+    hass, entry, loaded, feeds, nearby_fire
 ):
     for name in ("rfs_cap", "rfs_incident_alerts"):
         feeds[name] = snapshot(name, cap("one", "Emergency Warning"))
@@ -126,12 +127,21 @@ async def test_first_missing_snapshot_does_not_clear_warning(
     await loaded.async_refresh()
     for name in ("rfs_cap", "rfs_incident_alerts"):
         feeds[name] = snapshot(name, cap())
-    feeds["rfs_geojson"] = snapshot("rfs_geojson", geo())
+    # An unrelated unclassified fire must not mask the pending warning.
+    nearby = geo("other", "Not Applicable") if nearby_fire else geo()
+    feeds["rfs_geojson"] = snapshot("rfs_geojson", nearby)
+    warning_id = entity_id(hass, entry, "binary_sensor", "active_warning")
     await loaded.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(warning_id).state == "unavailable"
     assert loaded.data["status"] == "unavailable"
     assert loaded.data["last_known_warning_records"][0]["incident_id"] == "one"
     await loaded.async_refresh()
-    assert loaded.data["status"] == "no_current_warning"
+    await hass.async_block_till_done()
+    assert hass.states.get(warning_id).state == "off"
+    assert loaded.data["status"] == (
+        "incident_nearby" if nearby_fire else "no_current_warning"
+    )
     assert loaded.last_events[0].lifecycle == "resolved"
 
 
@@ -656,3 +666,58 @@ async def test_qld_fetch_error_does_not_block_other_states(
     assert "iso-nsw" in {item["id"] for item in loaded.data["incidents"]}
     assert loaded.data["qld"]["health"] == "unavailable"
     assert "QLD fire danger/ban fetch failed: RuntimeError" in caplog.text
+
+
+@pytest.mark.parametrize("minutes", [120, -15])
+async def test_revalidated_nsw_distribution_cannot_confirm_absence(loaded, feeds, minutes):
+    stamp = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    body = f"<distribution><dateTimeSent>{stamp}</dateTimeSent></distribution>".encode()
+    feeds["rfs_cap"] = replace(snapshot("rfs_cap", body), not_modified=True)
+    await loaded.async_refresh()
+    assert not loaded.data["feed"]["assessment_complete"]
+    assert loaded.data["status"] == "unavailable"
+    assert FireWatchActiveWarningBinarySensor(loaded).is_on is None
+    feeds["rfs_geojson"] = snapshot("rfs_geojson", geo("one", "Emergency Warning"))
+    await loaded.async_refresh()
+    assert loaded.data["status"] == "emergency_warning"
+    assert FireWatchActiveWarningBinarySensor(loaded).is_on is True
+
+
+async def test_unchanged_empty_supplement_does_not_mask_fresh_primary(loaded, feeds):
+    stamp = (datetime.now(timezone.utc) - timedelta(hours=9)).isoformat()
+    body = f"<distribution><dateTimeSent>{stamp}</dateTimeSent></distribution>".encode()
+    feeds["rfs_incident_alerts"] = snapshot("rfs_incident_alerts", body)
+    await loaded.async_refresh()
+    assert loaded.data["feed"]["assessment_complete"]
+    assert loaded.data["status"] == "no_current_warning"
+
+
+@pytest.mark.parametrize("entry", [{"zone": "zone.fixture"}], indirect=True)
+async def test_missing_custom_zone_never_switches_to_home(hass, entry, feed_client):
+    point = {"latitude": -34.0, "longitude": 150.0}
+    hass.states.async_set("zone.fixture", "0", point)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = hass.data[DOMAIN]["entries"][entry.entry_id]
+    try:
+        warning_id = entity_id(hass, entry, "binary_sensor", "active_warning")
+        assert coordinator.data["monitored_location"] == point
+        hass.states.async_remove("zone.fixture")
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(warning_id).state == "unavailable"
+        for state, attrs in (
+            ("unavailable", point),
+            ("0", {}),
+            ("0", dict(point, latitude=91)),
+            ("0", dict(point, longitude="NaN")),
+        ):
+            hass.states.async_set("zone.fixture", state, attrs)
+            await coordinator.async_refresh()
+            assert not coordinator.last_update_success
+            assert coordinator.data["monitored_location"] == point
+        hass.states.async_set("zone.fixture", "0", point)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(warning_id).state == "off"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

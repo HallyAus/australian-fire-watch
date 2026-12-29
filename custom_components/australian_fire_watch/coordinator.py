@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import FeedSnapshot, OfficialFeedClient
@@ -180,6 +181,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._snoozed: dict[str, str] = {}
         self._baseline_complete = False
         self._danger_baseline_complete = False
+        self._poll_coordinates: tuple[float, float] | None = None
         self._incidents: tuple[Incident, ...] = ()
         self._planned: tuple[Incident, ...] = ()
         self._danger: dict[str, Any] = _unknown_danger()
@@ -265,6 +267,9 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         )
                     )
                 )
+                # Use one validated location for the entire assessment, including
+                # any opt-in regional lookup and later local state publications.
+                self._poll_coordinates = self._resolve_coordinates()
                 all_items: tuple[Incident, ...] = ()
                 current_items: tuple[Incident, ...] = ()
                 for result in results:
@@ -520,7 +525,7 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
         now = datetime.now(timezone.utc)
         age = _age_seconds(snapshot.fetched_at, now)
-        if snapshot.name == "sa_cap":
+        if snapshot.name in {"sa_cap", "rfs_cap"}:
             # A 304 only revalidates the bytes. A frozen publisher timestamp
             # cannot confirm disappearance or start a new warning lifecycle.
             generated = getattr(parsed, "generated_at", None)
@@ -667,18 +672,29 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None
 
     def _home_coordinates(self) -> tuple[float, float]:
+        return self._poll_coordinates or self._resolve_coordinates()
+
+    def _resolve_coordinates(self) -> tuple[float, float]:
+        """Never silently substitute the home location for another zone."""
         zone_entity = str(self.config.get(CONF_ZONE, DEFAULT_ZONE))
         zone = self.hass.states.get(zone_entity)
-        if zone:
-            try:
-                return float(zone.attributes["latitude"]), float(
-                    zone.attributes["longitude"]
-                )
-            except (KeyError, TypeError, ValueError):
-                _LOGGER.warning(
-                    "Zone %s has no usable coordinates; using HA home", zone_entity
-                )
-        return float(self.hass.config.latitude), float(self.hass.config.longitude)
+        try:
+            if zone is not None and zone.state not in {"unknown", "unavailable"}:
+                lat = float(zone.attributes["latitude"])
+                lon = float(zone.attributes["longitude"])
+            elif zone_entity == DEFAULT_ZONE:
+                lat = float(self.hass.config.latitude)
+                lon = float(self.hass.config.longitude)
+            else:
+                raise UpdateFailed("Monitored zone unavailable. Check the selected zone.")
+        except (KeyError, ValueError, TypeError, OverflowError):
+            raise UpdateFailed("Monitored zone has invalid coordinates.") from None
+        if not (
+            math.isfinite(lat) and math.isfinite(lon)
+            and -90 <= lat <= 90 and -180 <= lon <= 180
+        ):
+            raise UpdateFailed("Monitored zone has invalid coordinates.")
+        return lat, lon
 
     def _compose_danger(
         self,
@@ -1052,8 +1068,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return "watch_and_act"
             if warning == WarningLevel.ADVICE:
                 return "advice"
-            return "incident_nearby"
-        # Do not advertise absence during a partial assessment or while a
+        # A nearby unclassified fire cannot confirm the absence of an official
+        # warning. Do not advertise absence during a partial assessment or while a
         # previously qualifying incident awaits the second healthy snapshot.
         current_ids = {item.id for item in self._incidents}
         if (
@@ -1068,6 +1084,8 @@ class FireWatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         ):
             return "unavailable"
+        if qualifying:
+            return "incident_nearby"
         if any(
             incident.distance_km is not None
             and incident.distance_km
