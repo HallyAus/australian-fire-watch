@@ -3,3 +3,6 @@
 pytest-homeassistant-custom-component==0.13.373
 # Match Home Assistant 2026.10.2 for real frontend setup, reload and unload tests.
 home-assistant-frontend==20260930.4
+# The pinned HA test fixture patches habluetooth.util.recover_adapter, removed
+# in habluetooth 10. Match the last passing runtime job for this HA version.
+habluetooth==9.0.0
